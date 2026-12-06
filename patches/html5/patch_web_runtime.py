@@ -141,6 +141,12 @@ replace_once(
 \t\t#end""",
 )
 
+replace_once(
+    project,
+    '<define name="TRANSLATIONS_ALLOWED" />',
+    '<define name="TRANSLATIONS_ALLOWED" if="desktop" />',
+)
+
 main_menu = ROOT / "source/states/MainMenuState.hx"
 replace_once(
     main_menu,
@@ -148,7 +154,59 @@ replace_once(
     "#if desktop\nimport states.editors.MasterEditorMenu;\n#end",
 )
 
-# The PC charting/editor screens use desktop filesystem APIs. Keep their
+play_state = ROOT / "source/states/PlayState.hx"
+replace_once(
+    play_state,
+    """import states.FreeplayState;
+import states.editors.ChartingState;
+import states.editors.CharacterEditorState;""",
+    """import states.FreeplayState;
+#if desktop
+import states.editors.ChartingState;
+import states.editors.CharacterEditorState;
+#end""",
+)
+replace_once(
+    play_state,
+    "MusicBeatState.switchState(new ChartingState());",
+    "#if desktop\n\t\tMusicBeatState.switchState(new ChartingState());\n\t\t#end",
+)
+replace_once(
+    play_state,
+    "MusicBeatState.switchState(new CharacterEditorState(SONG.player2));",
+    "#if desktop\n\t\tMusicBeatState.switchState(new CharacterEditorState(SONG.player2));\n\t\t#end",
+)
+
+shader_errors = ROOT / "source/shaders/ErrorHandledShader.hx"
+replace_once(
+    shader_errors,
+    "#if !debug\n\t\t// Save a crash log on Release builds\n\t\tvar errMsg:String = \"\";\n\t\tvar dateNow:String = Date.now().toString().replace(\" \", \"_\").replace(\":\", \"'\");\n\n\t\tif (!FileSystem.exists('./crash/'))\n\t\t\tFileSystem.createDirectory('./crash/');\n\n\t\tvar crashLogPath:String = './crash/shader_${shaderName}_${dateNow}.txt';\n\t\tFile.saveContent(crashLogPath, error);\n\t\tApplication.current.window.alert('Error log saved at: $crashLogPath', alertTitle);\n\t\t#else\n\t\tApplication.current.window.alert('Error logs aren\\'t created on debug builds, check the trace log instead.', alertTitle);\n\t\t#end",
+    "#if !debug\n\t\t#if sys\n\t\t// Save a crash log on native release builds.\n\t\tvar errMsg:String = \"\";\n\t\tvar dateNow:String = Date.now().toString().replace(\" \", \"_\").replace(\":\", \"'\");\n\n\t\tif (!FileSystem.exists('./crash/'))\n\t\t\tFileSystem.createDirectory('./crash/');\n\n\t\tvar crashLogPath:String = './crash/shader_${shaderName}_${dateNow}.txt';\n\t\tFile.saveContent(crashLogPath, Std.string(error));\n\t\tApplication.current.window.alert('Error log saved at: $crashLogPath', alertTitle);\n\t\t#else\n\t\tApplication.current.window.alert('Shader error: $error', alertTitle);\n\t\t#end\n\t\t#else\n\t\tApplication.current.window.alert('Error logs aren\\'t created on debug builds, check the trace log instead.', alertTitle);\n\t\t#end",
+)
+
+cool_util = ROOT / "source/backend/CoolUtil.hx"
+replace_once(
+    cool_util,
+    'FlxG.error("Platform is not supported for CoolUtil.openFolder");',
+    'trace("Platform is not supported for CoolUtil.openFolder");',
+)
+
+fps = ROOT / "source/debug/FPSCounter.hx"
+replace_once(
+    fps,
+    """\tinline function get_memoryMegas():Float
+\t\treturn cpp.vm.Gc.memInfo64(cpp.vm.Gc.MEM_INFO_USAGE);""",
+    """\tinline function get_memoryMegas():Float
+\t{
+\t\t#if cpp
+\t\treturn cpp.vm.Gc.memInfo64(cpp.vm.Gc.MEM_INFO_USAGE);
+\t\t#else
+\t\treturn 0;
+\t\t#end
+\t}""",
+)
+
+# The PC charting/editor screens use desktop filesystem APIs.# The PC charting/editor screens use desktop filesystem APIs. Keep their
 # source files intact, but do not compile those screens into the first browser
 # build. The gameplay/menu/freeplay code remains enabled.
 editor_root = ROOT / "source/states/editors"

@@ -827,7 +827,7 @@ stage_editor = ROOT / "source/states/editors/StageEditorState.hx"
 replace_once(
     stage_editor,
     "import flixel.FlxObject;",
-    "import flixel.FlxObject;\\nimport flixel.graphics.FlxGraphic;",
+    "import flixel.FlxObject;\nimport flixel.graphics.FlxGraphic;",
 )
 
 replace_once(

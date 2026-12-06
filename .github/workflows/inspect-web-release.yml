@@ -3,6 +3,8 @@ name: Inspect Web release package
 on:
   push:
     branches: [main]
+    paths:
+      - ".github/workflows/inspect-web-release.yml"
   workflow_dispatch:
 
 permissions:
@@ -11,49 +13,43 @@ permissions:
 jobs:
   inspect:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
-      - name: Download the Web release
+      - name: Download the current Web 1.0.1 release asset
         run: |
-          mkdir -p release-web
+          mkdir -p release-web/extracted
           curl --fail --location --retry 3 \
             "https://github.com/mariojr1317/Psych-engine-webport/releases/download/psych-engine/PsychEngine.v1.0.1.zip" \
             --output release-web/PsychEngine.v1.0.1.zip
-      - name: Inspect archive and extract
+
+      - name: Inspect archive without uploading its binary contents
         run: |
-          unzip -l release-web/PsychEngine.v1.0.1.zip | tee release-web/archive-list.txt
-          mkdir -p release-web/extracted
+          unzip -Z1 release-web/PsychEngine.v1.0.1.zip \
+            | tee release-web/archive-list.txt
           unzip -q release-web/PsychEngine.v1.0.1.zip -d release-web/extracted
-          find release-web/extracted -type f -printf '%P (%s bytes)\n' | sort | tee release-web/files.txt
-          echo "---- Detected browser entry points ----"
-          echo "---- Browser entry points and manifests ----"
-          find release-web/extracted -type f \( -iname 'index.html' -o -iname '*.js' -o -iname '*.wasm' -o -iname 'package.json' -o -iname '*.json' -o -iname '*.html' \) -printf '%P\n' | head -400
-          echo "---- Top-level files and file types ----"
-          find release-web/extracted -maxdepth 2 -type f -printf '%P (%s bytes)\n' | sort | head -300
-          file release-web/extracted/* 2>/dev/null | head -100 || true
-          echo "---- Runtime launch candidates ----"
-          grep -Ei '(^|/)(index|main|game|start|loader|boot)\.(html|js|mjs|wasm)$|\.(wasm|data|pck)
-      - name: Upload inspected package
+          find release-web/extracted -type f -printf '%P (%s bytes)\n' \
+            | sort | tee release-web/files.txt
+          {
+            echo "---- Browser entry points and manifests ----"
+            grep -Ei '(^|/)(index|main|game|start|loader|boot)\.(html|js|mjs|wasm)$|\.wasm$|package\.json' \
+              release-web/files.txt | head -400 || true
+            echo
+            echo "---- HTML / JS / WASM / data files ----"
+            grep -Ei '\.(html|js|mjs|wasm|data|pck|json)$' \
+              release-web/files.txt | head -500 || true
+            echo
+            echo "---- Native executable candidates ----"
+            grep -Ei '\.(exe|dll|so|dylib|app|bin)$' \
+              release-web/files.txt | head -150 || true
+          } | tee release-web/summary.txt
+
+      - name: Upload only the text inventory
         uses: actions/upload-artifact@v4
         with:
-          name: inspected-psych-engine-web-1.0.1-current
+          name: psych-engine-web-1.0.1-inventory
           path: |
             release-web/archive-list.txt
             release-web/files.txt
+            release-web/summary.txt
           if-no-files-found: error
-          retention-days: 7 release-web/files.txt | head -300 || true
-          echo "---- Executable / native candidates ----"
-          grep -Ei '\.(exe|dll|so|dylib|app|bin)
-      - name: Upload inspected package
-        uses: actions/upload-artifact@v4
-        with:
-          name: inspected-psych-engine-web-1.0.1-current
-          path: release-web/
-          if-no-files-found: error
-          retention-days: 7 release-web/files.txt | head -150 || true
-      - name: Upload inspected package
-        uses: actions/upload-artifact@v4
-        with:
-          name: inspected-psych-engine-web-1.0.1-current
-          path: release-web/
-          if-no-files-found: error
-          retention-days: 7
+          retention-days: 14

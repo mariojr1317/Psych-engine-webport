@@ -119,7 +119,7 @@ import objects.NoteSplash;'''
 \t\tmutex = new Mutex();
 \t\t#end'''
 )
-
+]
 for old, new in changes:
     count = source.count(old)
     if count != 1:

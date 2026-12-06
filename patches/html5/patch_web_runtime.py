@@ -191,6 +191,32 @@ replace_once(
     'trace("Platform is not supported for CoolUtil.openFolder");',
 )
 
+# HTML5 asset libraries distinguish TEXT from BINARY. Assets.exists(path)
+# defaults to BINARY, so the original checks silently reject weekList.txt
+# and every week JSON, leaving Story Mode and Freeplay with zero weeks.
+replace_once(
+    cool_util,
+    "import openfl.utils.Assets;",
+    "import openfl.utils.Assets;\\nimport openfl.utils.AssetType;",
+)
+replace_once(
+    cool_util,
+    "if(Assets.exists(path)) daList = Assets.getText(path);",
+    "if(Assets.exists(path, AssetType.TEXT)) daList = Assets.getText(path);",
+)
+
+week_data = ROOT / "source/backend/WeekData.hx"
+replace_once(
+    week_data,
+    "import openfl.utils.Assets as OpenFlAssets;",
+    "import openfl.utils.Assets as OpenFlAssets;\\nimport openfl.utils.AssetType;",
+)
+replace_once(
+    week_data,
+    "if(OpenFlAssets.exists(path)) {",
+    "if(OpenFlAssets.exists(path, AssetType.TEXT)) {",
+)
+
 fps = ROOT / "source/debug/FPSCounter.hx"
 replace_once(
     fps,
@@ -314,17 +340,82 @@ class WebPortFile
     """package backend;
 
 import openfl.utils.Assets;
+import openfl.utils.AssetType;
 
-/** Directory/file-system facade for a browser build with packaged assets only. */
+/** Read-only file-system facade backed by the browser's packaged asset manifest. */
 class WebPortFileSystem
 {
-    public static function exists(path:String):Bool
+    static function cleanPath(path:String):String
     {
-        try return Assets.exists(path) catch (e:Dynamic) return false;
+        var value = StringTools.replace(path, "\\\\", "/");
+        while (StringTools.startsWith(value, "./"))
+            value = value.substr(2);
+        if (StringTools.startsWith(value, "default:"))
+            value = value.substr("default:".length);
+        return value;
     }
 
-    public static function isDirectory(_path:String):Bool return false;
-    public static function readDirectory(_path:String):Array<String> return [];
+    static function assetNames():Array<String>
+    {
+        var result:Array<String> = [];
+        for (asset in Assets.list())
+        {
+            var name = cleanPath(asset);
+            if (!result.contains(name))
+                result.push(name);
+        }
+        return result;
+    }
+
+    public static function exists(path:String):Bool
+    {
+        var value = cleanPath(path);
+        try
+        {
+            if (Assets.exists(value, AssetType.BINARY)
+                || Assets.exists(value, AssetType.TEXT)
+                || Assets.exists(value, AssetType.IMAGE)
+                || Assets.exists(value, AssetType.SOUND)
+                || Assets.exists(value, AssetType.MUSIC)
+                || Assets.exists(value, AssetType.FONT))
+                return true;
+        }
+        catch (e:Dynamic) {}
+        return isDirectory(value);
+    }
+
+    public static function isDirectory(path:String):Bool
+    {
+        var prefix = cleanPath(path);
+        if (!StringTools.endsWith(prefix, "/"))
+            prefix += "/";
+        for (asset in assetNames())
+            if (StringTools.startsWith(asset, prefix) && asset.length > prefix.length)
+                return true;
+        return false;
+    }
+
+    public static function readDirectory(path:String):Array<String>
+    {
+        var prefix = cleanPath(path);
+        if (!StringTools.endsWith(prefix, "/"))
+            prefix += "/";
+        var result:Array<String> = [];
+        for (asset in assetNames())
+        {
+            if (!StringTools.startsWith(asset, prefix))
+                continue;
+            var remainder = asset.substr(prefix.length);
+            if (remainder.length == 0)
+                continue;
+            var slash = remainder.indexOf("/");
+            var entry = slash == -1 ? remainder : remainder.substr(0, slash);
+            if (!result.contains(entry))
+                result.push(entry);
+        }
+        return result;
+    }
+
     public static function createDirectory(_path:String):Void {}
     public static function deleteFile(_path:String):Void {}
 }

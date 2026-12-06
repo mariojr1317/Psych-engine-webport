@@ -144,4 +144,47 @@ menu_source = menu_source.replace(
 )
 main_menu.write_text(menu_source, encoding="utf-8")
 
+dialog = root / "source/states/editors/content/FileDialogHandler.hx"
+dialog_source = dialog.read_text(encoding="utf-8")
+dialog_replacements = [
+    (
+        "import sys.io.File;",
+        "#if !html5\nimport sys.io.File;\n#end"
+    ),
+    (
+        "this.data = File.getContent(this.path);",
+        "#if html5\n\t\tthis.data = _fileRef.selectedText;\n#else\n\t\tthis.data = File.getContent(this.path);\n#end"
+    ),
+    (
+        "class FileReferenceCustom extends FileReference\n{",
+        "class FileReferenceCustom extends FileReference\n{\n\t#if html5\n\tpublic var selectedText:String;\n\t#end"
+    ),
+    (
+        "\t\t\t__path = file.name;\n\t\t\tdispatchEvent(new Event(Event.SELECT));",
+        """\t\t\t__path = file.name;
+\t\t\tvar reader = new FileReader();
+\t\t\treader.onload = function(_)
+\t\t\t{
+\t\t\t\tselectedText = Std.string(reader.result);
+\t\t\t\tdispatchEvent(new Event(Event.COMPLETE));
+\t\t\t}
+\t\t\treader.onerror = function(_)
+\t\t\t{
+\t\t\t\tdispatchEvent(new IOErrorEvent(IOErrorEvent.IO_ERROR));
+\t\t\t}
+\t\t\treader.readAsText(file);"""
+    )
+]
+for old, new in dialog_replacements:
+    count = dialog_source.count(old)
+    if count != 1:
+        raise SystemExit(f"Expected exactly one FileDialogHandler marker (found {count}): {old[:90]!r}")
+    dialog_source = dialog_source.replace(old, new, 1)
+dialog_source = dialog_source.replace(
+    "import openfl.net.FileReference;",
+    "#if html5\nimport js.html.FileReader;\n#end\nimport openfl.net.FileReference;",
+    1
+)
+dialog.write_text(dialog_source, encoding="utf-8")
+
 print("Applied HTML5 compatibility patches to Project.xml and LoadingState.hx.")

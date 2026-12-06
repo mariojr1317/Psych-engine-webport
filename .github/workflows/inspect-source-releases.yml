@@ -43,7 +43,7 @@ jobs:
       - name: Extract the exact PC source files used by the port patch
         run: |
           mkdir -p release-inspection/source
-          for path in Project.xml source/states/LoadingState.hx source/states/MainMenuState.hx source/Main.hx source/options/GameplaySettingsSubState.hx source/options/LanguageSubState.hx source/shaders/ErrorHandledShader.hx source/backend/CoolUtil.hx source/debug/FPSCounter.hx source/states/PlayState.hx source/states/editors/MasterEditorMenu.hx; do
+          for path in Project.xml source/states/LoadingState.hx source/states/MainMenuState.hx source/Main.hx source/options/GameplaySettingsSubState.hx source/options/LanguageSubState.hx source/shaders/ErrorHandledShader.hx source/backend/CoolUtil.hx source/debug/FPSCounter.hx source/states/PlayState.hx source/states/editors/MasterEditorMenu.hx source/options/Option.hx source/options/BaseOptionsMenu.hx source/options/OptionsState.hx; do
             mkdir -p "release-inspection/source/$(dirname "$path")"
             unzip -p release-inspection/FNF-PsychEngine-1.0.4.zip "FNF-PsychEngine-1.0.4/$path" \
               > "release-inspection/source/$path"

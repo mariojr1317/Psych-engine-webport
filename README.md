@@ -6,15 +6,15 @@ Proyecto independiente para ejecutar Psych Engine en navegador usando los paquet
 
 **Abrir Psych Engine WebPort:** https://mariojr1317.github.io/Psych-engine-webport/
 
-La página se publica directamente desde el paquete actual **\`PsychEngine.v1.0.1.zip\`** de la Release [psych-engine](https://github.com/mariojr1317/Psych-engine-webport/releases/tag/psych-engine).
+La página se publica directamente desde el paquete actual **`PsychEngine.v1.0.1.zip`** de la Release [psych-engine](https://github.com/mariojr1317/Psych-engine-webport/releases/tag/psych-engine).
 
 El paquete Web incluye los archivos reales del runtime:
-- \`index.html\`
-- \`PsychEngine.js\` (runtime JavaScript de Lime/OpenFL)
-- \`manifest/default.json\`
+- `index.html`
+- `PsychEngine.js` (runtime JavaScript de Lime/OpenFL)
+- `manifest/default.json`
 - assets de Psych Engine y HaxeFlixel: canciones, charts, imágenes, personajes, sonidos y fuentes.
 
-El HTML carga \`PsychEngine.js\` y ejecuta \`lime.embed("PsychEngine", ...)\`. El workflow de publicación conserva las rutas relativas del ZIP y comprueba el HTML, el JavaScript y el manifest antes de desplegar.
+El HTML carga `PsychEngine.js` y ejecuta `lime.embed("PsychEngine", ...)`. El workflow de publicación conserva las rutas relativas del ZIP y comprueba el HTML, el JavaScript y el manifest antes de desplegar.
 
 ## Fuentes originales utilizadas
 
@@ -22,8 +22,8 @@ La Release contiene dos paquetes distintos:
 
 | Paquete | Contenido | Uso |
 |---|---|---|
-| \`PsychEngine.v1.0.1.zip\` | Build Web HTML5 con HTML, JavaScript, manifest y assets | Base de la versión de navegador publicada |
-| \`FNF-PsychEngine-1.0.4.zip\` | Código fuente Haxe de PC, \`Project.xml\`, source y assets | Fuente para la siguiente etapa: actualizar/adaptar el WebPort hacia 1.0.4 |
+| `PsychEngine.v1.0.1.zip` | Build Web HTML5 con HTML, JavaScript, manifest y assets | Base de la versión de navegador publicada |
+| `FNF-PsychEngine-1.0.4.zip` | Código fuente Haxe de PC, `Project.xml`, source y assets | Fuente para la siguiente etapa: actualizar/adaptar el WebPort hacia 1.0.4 |
 
 **Diferencia de versiones:** el juego que está publicado ahora es Web 1.0.1. El source PC 1.0.4 ya está identificado y se conserva como referencia; todavía no se han integrado todos sus cambios en el runtime Web 1.0.1. No se debe presentar la versión actual como Psych Engine 1.0.4.
 

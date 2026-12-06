@@ -10,11 +10,20 @@ on:
 
 permissions:
   contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
 
 jobs:
   build-html5:
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - name: Checkout WebPort configuration
         uses: actions/checkout@v4
@@ -110,3 +119,17 @@ jobs:
           path: psych-engine-pc-1.0.4-html5-candidate.zip
           if-no-files-found: error
           retention-days: 30
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+        with:
+          enablement: true
+
+      - name: Upload the verified Psych Engine 1.0.4 build to Pages
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: integrated-build
+
+      - name: Publish Psych Engine 1.0.4 WebPort
+        id: deployment
+        uses: actions/deploy-pages@v4

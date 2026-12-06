@@ -1,73 +1,28 @@
 # Psych Engine WebPort
 
-Proyecto independiente para llevar Psych Engine al navegador. No depende de ningún mod de terceros.
+Objetivo: convertir el **Psych Engine PC 1.0.4 de la Release de este repositorio** en una versión ejecutable en el navegador.
 
-## Versión ejecutable en navegador
+## Fuentes del proyecto
 
-**Build pública:** https://mariojr1317.github.io/Psych-engine-webport/
+Se usan los paquetes de la Release [psych-engine](https://github.com/mariojr1317/Psych-engine-webport/releases/tag/psych-engine):
 
-La versión publicada actualmente es una primera demo HTML5 jugable:
+- \`FNF-PsychEngine-1.0.4.zip\`: contiene el código fuente Haxe, \`Project.xml\`, assets, charts, canciones, personajes y scripts del motor PC. Este es el código fuente que se adapta y compila para HTML5.
+- \`Psych-Engine-Web-1.0.1.zip\`: contiene únicamente \`LICENSE\`; no trae código de WebPort, HTML, JavaScript ni WASM. Se conserva como referencia de licencia, pero no se puede compilar como un motor web.
 
-- Juego de ritmo de cuatro carriles con chart de prueba.
-- Controles con flechas, WASD, clic y botones táctiles.
-- Puntuación, combo, precisión, misses, salud, pausa y reinicio.
-- Audio de prueba generado con Web Audio API, sin archivos de audio externos.
-- No requiere instalar herramientas ni descargar recursos adicionales.
+No se sustituye Psych Engine por un minijuego de ejemplo. El HTML5 se debe generar a partir del ZIP PC de la Release.
 
-También se puede descargar el paquete ZIP desde el workflow [Package browser demo](https://github.com/mariojr1317/Psych-engine-webport/actions/workflows/package-browser-demo.yml). Al extraerlo, abre \`index.html\` en Chrome.
+## Estado técnico
 
-**Límite actual:** esta demo es un prototipo jugable para probar la ejecución web. Todavía no es el Psych Engine 1.0.4 completo, no carga canciones o mods de Psych y no tiene compatibilidad Lua.
+El primer objetivo es compilar el código fuente de PC 1.0.4 con Lime/OpenFL para el objetivo HTML5. El workflow descarga el ZIP PC desde la Release de este repositorio, lo extrae, aplica los ajustes de compatibilidad web y ejecuta la compilación.
 
-## Releases originales
+Los ajustes iniciales se limitan al entorno navegador: desactivar integraciones de escritorio y reemplazar el cargador con hilos nativos por una ruta secuencial compatible con JavaScript. La compatibilidad de Lua, mods y otras funciones se evaluará después de conseguir arrancar el motor web.
 
-La Release [psych engine](https://github.com/mariojr1317/Psych-engine-webport/releases/tag/psych-engine) conserva los archivos originales:
+**No se declara una build jugable hasta que el workflow produzca y publique \`psych-engine-html5-1.0.4-webport.zip\` correctamente.**
 
-- \`FNF-PsychEngine-1.0.4.zip\`: paquete de Psych Engine para PC.
-- \`Psych-Engine-Web-1.0.1.zip\`: al inspeccionarlo, contiene únicamente el archivo \`LICENSE\`; no incluye código del motor, HTML, JavaScript ni WASM. Por tanto, no es una build web ejecutable.
+## Compilar
 
-Los archivos de Release no se modifican.
+Ejecuta el workflow [Build Psych Engine HTML5 from supplied release](https://github.com/mariojr1317/Psych-engine-webport/actions/workflows/build-engine-html5.yml) desde Actions. Al terminar correctamente, publicará el ZIP de HTML5 como artefacto y desplegará el contenido en GitHub Pages.
 
-## Compilación experimental del motor Haxe
+## Licencias
 
-El workflow [Build Psych Engine HTML5](https://github.com/mariojr1317/Psych-engine-webport/actions/workflows/build-engine-html5.yml) descarga la fuente oficial de Psych Engine 1.0.4, aplica ajustes de plataforma HTML5 e intenta compilar una build web.
-
-Los ajustes iniciales sustituyen el cargador con hilos nativos por un cargador secuencial para JavaScript y evitan operaciones de archivos locales en funciones del editor. Esta ruta sigue en desarrollo y no debe considerarse una build exitosa hasta que Actions publique el artefacto \`psych-engine-html5-build\`.
-
-## Controles de la demo
-
-| Acción | Teclas |
-|---|---|
-| Carril 1 | ← o A |
-| Carril 2 | ↓ o S |
-| Carril 3 | ↑ o W |
-| Carril 4 | → o D |
-| Pausar / continuar | Botón de pausa o Esc |
-
-En pantallas táctiles aparecen cuatro botones debajo del juego. El audio se activa después de pulsar **Iniciar partida**, según las políticas del navegador.
-
-## Estructura
-
-\`\`\`
-index.html
-web/
-  game.js
-  style.css
-patches/
-  html5/
-    patch_web_runtime.py
-.github/
-  workflows/
-    pages.yml
-    package-browser-demo.yml
-    inspect-web-release.yml
-    build-engine-html5.yml
-\`\`\`
-
-## Próximos hitos
-
-1. Conseguir una compilación HTML5 del motor Haxe 1.0.4 sin errores.
-2. Probar el menú, Freeplay y carga de canciones en el navegador.
-3. Adaptar charts, personajes, stages y assets al runtime web.
-4. Añadir compatibilidad de mods; después, estudiar Lua o un runtime alternativo.
-
-Se conservarán los avisos de licencia y atribución de cada componente original que se integre.
+Se mantienen los archivos \`LICENSE\` de los paquetes originales y se incluye el aviso de Psych Engine dentro de la build web generada.

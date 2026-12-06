@@ -29,7 +29,7 @@ jobs:
       - name: Download the successful PC 1.0.4 HTML5 build artifact
         uses: actions/download-artifact@v4
         with:
-          name: psych-engine-pc-1.0.4-experimental-html5
+          name: psych-engine-pc-1.0.4-html5-candidate
           github-token: ${{ secrets.GITHUB_TOKEN }}
           repository: ${{ github.repository }}
           run-id: ${{ github.event.workflow_run.id }}
@@ -38,7 +38,7 @@ jobs:
       - name: Extract and verify the actual Psych Engine browser build
         run: |
           set -euo pipefail
-          PACKAGE="downloaded-artifact/psych-engine-pc-1.0.4-experimental-html5.zip"
+          PACKAGE="downloaded-artifact/psych-engine-pc-1.0.4-html5-candidate.zip"
           test -s "$PACKAGE"
           mkdir -p site
           unzip -q "$PACKAGE" -d site

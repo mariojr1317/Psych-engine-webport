@@ -30,6 +30,26 @@ jobs:
           echo "---- Top-level files and file types ----"
           find release-web/extracted -maxdepth 2 -type f -printf '%P (%s bytes)\n' | sort | head -300
           file release-web/extracted/* 2>/dev/null | head -100 || true
+          echo "---- Runtime launch candidates ----"
+          grep -Ei '(^|/)(index|main|game|start|loader|boot)\.(html|js|mjs|wasm)$|\.(wasm|data|pck)
+      - name: Upload inspected package
+        uses: actions/upload-artifact@v4
+        with:
+          name: inspected-psych-engine-web-1.0.1-current
+          path: |
+            release-web/archive-list.txt
+            release-web/files.txt
+          if-no-files-found: error
+          retention-days: 7 release-web/files.txt | head -300 || true
+          echo "---- Executable / native candidates ----"
+          grep -Ei '\.(exe|dll|so|dylib|app|bin)
+      - name: Upload inspected package
+        uses: actions/upload-artifact@v4
+        with:
+          name: inspected-psych-engine-web-1.0.1-current
+          path: release-web/
+          if-no-files-found: error
+          retention-days: 7 release-web/files.txt | head -150 || true
       - name: Upload inspected package
         uses: actions/upload-artifact@v4
         with:

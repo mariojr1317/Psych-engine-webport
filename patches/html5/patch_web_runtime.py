@@ -144,6 +144,53 @@ menu_source = menu_source.replace(
 )
 main_menu.write_text(menu_source, encoding="utf-8")
 
+charting = root / "source/states/editors/ChartingState.hx"
+charting_source = charting.read_text(encoding="utf-8")
+anchor = "using DateTools;"
+if charting_source.count(anchor) != 1:
+    raise SystemExit("Expected exactly one ChartingState import anchor")
+charting_source = charting_source.replace(
+    anchor,
+    "#if html5\nimport backend.WebPortFile as File;\nimport backend.WebPortFileSystem as FileSystem;\n#end\n\n" + anchor,
+    1
+)
+charting.write_text(charting_source, encoding="utf-8")
+
+(root / "source/backend/WebPortFile.hx").write_text(
+'''package backend;
+
+/**
+ * Minimal browser-build file adapter. Chart editor disk autosaves are disabled
+ * in the first HTML5 build; import/export is handled by FileReference.
+ */
+class WebPortFile
+{
+    public static function getContent(_path:String):String
+    {
+        return "";
+    }
+
+    public static function saveContent(_path:String, _content:String):Void {}
+}
+''', encoding="utf-8")
+
+(root / "source/backend/WebPortFileSystem.hx").write_text(
+'''package backend;
+
+/**
+ * Minimal filesystem adapter for editor-only paths in browser builds.
+ * Browser file access must go through the user's explicit file picker.
+ */
+class WebPortFileSystem
+{
+    public static function exists(_path:String):Bool return false;
+    public static function isDirectory(_path:String):Bool return false;
+    public static function createDirectory(_path:String):Void {}
+    public static function readDirectory(_path:String):Array<String> return [];
+    public static function deleteFile(_path:String):Void {}
+}
+''', encoding="utf-8")
+
 dialog = root / "source/states/editors/content/FileDialogHandler.hx"
 dialog_source = dialog.read_text(encoding="utf-8")
 dialog_replacements = [

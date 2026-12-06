@@ -418,13 +418,22 @@ class WebPortFile
         return null;
     }
 
-    public static function saveContent(path:String, content:String):Void
+    public static function saveContent(path:String, content:String):Bool
     {
         #if (js && html5)
-        try Browser.window.localStorage.setItem(key(path), content)
-        catch (e:Dynamic) trace('Cannot save $path in browser storage: $e');
+        try
+        {
+            Browser.window.localStorage.setItem(key(path), content);
+            return true;
+        }
+        catch (e:Dynamic)
+        {
+            trace('Cannot save $path in browser storage: $e');
+            return false;
+        }
         #else
         trace('WebPortFile: writing local files is unavailable: $path');
+        return false;
         #end
     }
 
@@ -562,9 +571,16 @@ class WebPortMutex
 
 import openfl.net.FileReference;
 import openfl.events.Event;
+import openfl.events.IOErrorEvent;
+#if (js && html5)
+import js.html.File;
+#end
 
 class WebPortFileReference extends FileReference
 {
+    public var convertedImageKey:String = null;
+    public var conversionError:String = null;
+
     public function new()
     {
         super();
@@ -577,6 +593,41 @@ class WebPortFileReference extends FileReference
     function onBrowserFileSelected(_):Void
     {
         #if (js && html5)
+        convertedImageKey = null;
+        conversionError = null;
+        @:privateAccess
+        var selectedFile:File = __inputControl.files[0];
+        if (selectedFile == null)
+        {
+            dispatchEvent(new Event(Event.CANCEL));
+            return;
+        }
+
+        if (WebPortImageCache.isBrowserDecodableImage(name))
+        {
+            WebPortImageCache.convertImageFile(selectedFile, function(imageKey:String)
+            {
+                convertedImageKey = imageKey;
+                @:privateAccess
+                __path = imageKey;
+                dispatchEvent(new Event(Event.COMPLETE));
+            }, function(message:String)
+            {
+                conversionError = message;
+                trace('Image conversion failed: $message');
+                dispatchEvent(new IOErrorEvent(IOErrorEvent.IO_ERROR, false, false, message));
+            });
+            return;
+        }
+
+        var extension = haxe.io.Path.extension(name).toLowerCase();
+        if (["json", "xml", "txt", "hjson", "lua"].indexOf(extension) == -1)
+        {
+            conversionError = 'Unsupported browser import format: .$extension';
+            dispatchEvent(new IOErrorEvent(IOErrorEvent.IO_ERROR, false, false, conversionError));
+            return;
+        }
+
         @:privateAccess
         __path = "webport-uploads/" + name;
         load();
@@ -586,18 +637,23 @@ class WebPortFileReference extends FileReference
     function onBrowserFileLoaded(_):Void
     {
         #if (js && html5)
-        if (data != null)
+        if (convertedImageKey != null || data == null)
+            return;
+
+        try
         {
-            try
+            data.position = 0;
+            if (!WebPortFile.saveContent(__path, data.readUTFBytes(data.length)))
             {
-                data.position = 0;
-                WebPortFile.saveContent(__path, data.readUTFBytes(data.length));
-                data.position = 0;
+                conversionError = 'The browser could not store this text file. Check available site storage.';
+                trace(conversionError);
             }
-            catch (e:Dynamic)
-            {
-                trace('Uploaded file is not text: $name ($e)');
-            }
+            data.position = 0;
+        }
+        catch (e:Dynamic)
+        {
+            conversionError = 'This file is not readable text: $e';
+            trace(conversionError);
         }
         #end
     }
@@ -607,6 +663,149 @@ class WebPortFileReference extends FileReference
 )
 
 
+
+(backend / "WebPortImageCache.hx").write_text(
+    """package backend;
+
+import flixel.graphics.FlxGraphic;
+import openfl.display.BitmapData;
+#if (js && html5)
+import js.Browser;
+import js.html.File;
+import js.html.Image;
+import js.html.URL;
+#end
+
+/** Converts browser-decodable image uploads to PNG for Stage Editor sprites. */
+class WebPortImageCache
+{
+    static var graphics:Map<String, FlxGraphic> = [];
+
+    public static function isBrowserDecodableImage(fileName:String):Bool
+    {
+        var extension = haxe.io.Path.extension(fileName).toLowerCase();
+        return ["png", "jpg", "jpeg", "webp", "gif", "bmp", "avif"].indexOf(extension) != -1;
+    }
+
+    static function makeKey(fileName:String):String
+    {
+        var stem = haxe.io.Path.withoutExtension(fileName);
+        stem = ~/[^A-Za-z0-9_-]+/g.replace(stem, "_");
+        if (stem.length > 48) stem = stem.substr(0, 48);
+        if (stem.length == 0) stem = "image";
+        return "webport-imports/" + stem + "-" + Std.int(Date.now().getTime()) + ".png";
+    }
+
+    public static function convertImageFile(file:File, onComplete:String->Void, onError:String->Void):Void
+    {
+        #if (js && html5)
+        var objectUrl = URL.createObjectURL(file);
+        var image = new Image();
+        image.onerror = function(_)
+        {
+            URL.revokeObjectURL(objectUrl);
+            if (onError != null)
+                onError('Chrome could not decode "' + file.name + '". Use PNG, JPG, WebP, GIF, BMP or AVIF.');
+        };
+        image.onload = function(_)
+        {
+            URL.revokeObjectURL(objectUrl);
+            var width = image.naturalWidth;
+            var height = image.naturalHeight;
+            if (width <= 0 || height <= 0 || width * height > 16000000)
+            {
+                if (onError != null)
+                    onError("Image dimensions are invalid or exceed the 16-megapixel import limit.");
+                return;
+            }
+
+            try
+            {
+                var canvas = Browser.document.createCanvasElement();
+                canvas.width = width;
+                canvas.height = height;
+                var context = canvas.getContext2d();
+                context.drawImage(image, 0, 0);
+
+                // PNG is the lossless format used by Psych Engine image paths.
+                var dataUrl = canvas.toDataURL("image/png");
+                var comma = dataUrl.indexOf(",");
+                if (comma < 0) throw "Canvas did not return a PNG data URL";
+                var base64 = dataUrl.substr(comma + 1);
+
+                // Keep localStorage usage bounded; oversized images must be resized first.
+                if (base64.length > 3000000)
+                    throw "Converted PNG is too large for browser-local storage (about 2.2 MB limit). Resize it and retry.";
+
+                var key = makeKey(file.name);
+                if (!WebPortFile.saveContent("webport-images/" + key + ".b64", base64))
+                    throw "The browser refused to store the converted PNG. Check available site storage.";
+
+                var bitmap = BitmapData.fromCanvas(canvas);
+                if (bitmap == null) throw "OpenFL could not create a browser bitmap from the converted PNG";
+
+                var graphic = FlxGraphic.fromBitmapData(bitmap, false, key);
+                graphic.persist = true;
+                graphic.destroyOnNoUse = false;
+                graphics.set(key, graphic);
+                if (onComplete != null) onComplete(key);
+            }
+            catch (e:Dynamic)
+            {
+                if (onError != null) onError(Std.string(e));
+            }
+        };
+        image.src = objectUrl;
+        #else
+        if (onError != null)
+            onError("Image conversion is available only in the HTML5 browser build.");
+        #end
+    }
+
+    public static function importEncoded(key:String, base64:String):Void
+    {
+        if (key == null || base64 == null || base64.length == 0) return;
+        if (base64.length > 3000000)
+        {
+            trace("Embedded image exceeds the WebPort storage limit: " + key);
+            return;
+        }
+        WebPortFile.saveContent("webport-images/" + key + ".b64", base64);
+    }
+
+    public static function getGraphic(key:String, onComplete:FlxGraphic->Void):Void
+    {
+        if (graphics.exists(key))
+        {
+            if (onComplete != null) onComplete(graphics.get(key));
+            return;
+        }
+
+        var base64 = WebPortFile.getContent("webport-images/" + key + ".b64");
+        if (base64 == null || base64.length == 0)
+        {
+            if (onComplete != null) onComplete(null);
+            return;
+        }
+
+        BitmapData.loadFromBase64(base64, "image/png").onComplete(function(bitmap:BitmapData)
+        {
+            if (bitmap == null)
+            {
+                if (onComplete != null) onComplete(null);
+                return;
+            }
+            var graphic = FlxGraphic.fromBitmapData(bitmap, false, key);
+            graphic.persist = true;
+            graphic.destroyOnNoUse = false;
+            graphics.set(key, graphic);
+            if (onComplete != null) onComplete(graphic);
+        });
+    }
+}
+""",
+    encoding="utf-8",
+)
 
 # Adapt editor file uploads to the browser's SELECT -> load -> COMPLETE sequence.
 for editor_file in editor_root.rglob("*.hx"):

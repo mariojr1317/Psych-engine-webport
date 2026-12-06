@@ -156,8 +156,8 @@ replace_once(
 
 replace_once(
     main_menu,
-    "#if desktop\\n\\t\\t\\tif (controls.justPressed('debug_1'))",
-    "#if (desktop || html5)\\n\\t\\t\\tif (controls.justPressed('debug_1'))",
+    "#if desktop\n\t\t\tif (controls.justPressed('debug_1'))",
+    "#if (desktop || html5)\n\t\t\tif (controls.justPressed('debug_1'))",
 )
 
 play_state = ROOT / "source/states/PlayState.hx"
@@ -273,7 +273,7 @@ for editor_file in editor_root.rglob("*.hx"):
 stage_editor = ROOT / "source/states/editors/StageEditorState.hx"
 replace_once(
     stage_editor,
-    "#if sys\\n\\t\\tfor (folder in FileSystem.readDirectory('assets/'))",
+    "#if (sys || (js && html5))\n\t\tfor (folder in FileSystem.readDirectory('assets/'))",
     "#if (sys || (js && html5))\\n\\t\\tfor (folder in FileSystem.readDirectory('assets/'))",
 )
 
@@ -312,7 +312,7 @@ file_dialog = ROOT / "source/states/editors/content/FileDialogHandler.hx"
 replace_once(
     file_dialog,
     "import sys.io.File;",
-    "#if sys\\nimport sys.io.File;\\n#end",
+    "#if sys\nimport sys.io.File;\n#end",
 )
 replace_once(
     file_dialog,
@@ -590,5 +590,17 @@ class WebPortFileReference extends FileReference
     encoding="utf-8",
 )
 
+
+
+# Adapt editor file uploads to the browser's SELECT -> load -> COMPLETE sequence.
+for editor_file in editor_root.rglob("*.hx"):
+    source = editor_file.read_text(encoding="utf-8")
+    source = source.replace("new FileReference()", "new backend.WebPortFileReference()")
+    if editor_file.name not in ["StageEditorState.hx"]:
+        source = source.replace(
+            "#if sys\\n\\t\\tvar fullPath:String = null;",
+            "#if (sys || (js && html5))\\n\\t\\tvar fullPath:String = null;",
+        )
+    editor_file.write_text(source, encoding="utf-8")
 
 print("Applied HTML5 compatibility changes to the supplied Psych Engine 1.0.4 source.")

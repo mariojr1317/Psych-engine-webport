@@ -154,7 +154,7 @@ replace_once(
 editor_root = ROOT / "source/states/editors"
 for editor_file in editor_root.rglob("*.hx"):
     content = editor_file.read_text(encoding="utf-8")
-    if "#if webport desktop-only editor" in content:
+    if "// WEBPORT: DESKTOP-ONLY EDITOR GUARD" in content:
         continue
     lines = content.splitlines(keepends=True)
     package_index = next(
@@ -165,9 +165,9 @@ for editor_file in editor_root.rglob("*.hx"):
         raise SystemExit(f"{editor_file}: no package declaration found")
     guarded = (
         "".join(lines[: package_index + 1])
-        + "\n#if webport desktop-only editor\n#if desktop\n"
+        + "\n// WEBPORT: DESKTOP-ONLY EDITOR GUARD\n#if desktop\n"
         + "".join(lines[package_index + 1 :])
-        + "\n#end\n#end\n"
+        + "\n#end\n"
     )
     editor_file.write_text(guarded, encoding="utf-8")
 

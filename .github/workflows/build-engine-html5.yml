@@ -79,6 +79,7 @@ jobs:
           mkdir -p "$GITHUB_WORKSPACE/webport-build"
           cp -a export/release/html5/bin/. "$GITHUB_WORKSPACE/webport-build/"
           cp LICENSE "$GITHUB_WORKSPACE/webport-build/LICENSE-PsychEngine.txt"
+          cp LICENSE-Web-1.0.1.txt "$GITHUB_WORKSPACE/webport-build/LICENSE-Web-1.0.1.txt"
           cat > "$GITHUB_WORKSPACE/webport-build/WEBPORT-BUILD-INFO.txt" <<'EOF'
           Source: FNF-PsychEngine-1.0.4.zip from the psych-engine Release
           Build target: Lime/OpenFL HTML5
@@ -111,4 +112,4 @@ jobs:
 
     environment:
       name: github-pages
-      url: \${{ steps.deployment.outputs.page_url }}
+      url: ${{ steps.deployment.outputs.page_url }}

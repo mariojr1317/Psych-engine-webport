@@ -1,7 +1,11 @@
-name: Experimental PC 1.0.4 to HTML5 build
+name: Integrate Psych Engine PC 1.0.4 into HTML5 WebPort
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/build-engine-html5.yml"
 
 permissions:
   contents: read
@@ -29,7 +33,7 @@ jobs:
       - name: Set up Haxe
         uses: krdlab/setup-haxe@master
         with:
-          haxe-version: "4.3.4"
+          haxe-version: "4.3.6"
 
       - name: Install Haxe libraries
         working-directory: engine-pc

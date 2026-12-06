@@ -27,8 +27,24 @@ jobs:
           unzip -Z1 release-web/PsychEngine.v1.0.1.zip \
             | tee release-web/archive-list.txt
           unzip -q release-web/PsychEngine.v1.0.1.zip -d release-web/extracted
+          WEB_ROOT="release-web/extracted/PsychEngine v1.0.1"
+          test -s "$WEB_ROOT/index.html"
+          test -s "$WEB_ROOT/PsychEngine.js"
           find release-web/extracted -type f -printf '%P (%s bytes)\n' \
             | sort | tee release-web/files.txt
+          {
+            echo "=== index.html ==="
+            sed -n '1,240p' "$WEB_ROOT/index.html"
+            echo
+            echo "=== Script and resource references ==="
+            grep -Eo '(src|href)="[^"]+"' "$WEB_ROOT/index.html" || true
+            echo
+            echo "=== Main JS size ==="
+            stat -c '%n %s bytes' "$WEB_ROOT/PsychEngine.js"
+            echo
+            echo "=== Manifest default ==="
+            sed -n '1,200p' "$WEB_ROOT/manifest/default.json" 2>/dev/null || true
+          } > release-web/entrypoint-summary.txt
           {
             echo "---- Browser entry points and manifests ----"
             grep -Ei '(^|/)(index|main|game|start|loader|boot)\.(html|js|mjs|wasm)$|\.wasm$|package\.json' \
@@ -51,5 +67,6 @@ jobs:
             release-web/archive-list.txt
             release-web/files.txt
             release-web/summary.txt
+            release-web/entrypoint-summary.txt
           if-no-files-found: error
           retention-days: 14

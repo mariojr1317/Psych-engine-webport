@@ -1,41 +1,42 @@
 # Psych Engine WebPort
 
-Proyecto independiente para ejecutar Psych Engine en navegador usando los paquetes originales de las Releases de este repositorio.
+WebPort independiente basado en **Psych Engine PC 1.0.4**, compilado para HTML5 y publicado en GitHub Pages.
 
-## Versión ejecutable publicada
+**Abrir el juego:** https://mariojr1317.github.io/Psych-engine-webport/
 
-**Abrir Psych Engine WebPort:** https://mariojr1317.github.io/Psych-engine-webport/
+## Master Editor Menu
 
-La página se publica directamente desde el paquete actual **`PsychEngine.v1.0.1.zip`** de la Release [psych-engine](https://github.com/mariojr1317/Psych-engine-webport/releases/tag/psych-engine).
+En el menú principal, presiona **7** para abrir el Master Editor Menu. Contiene Chart Editor, Character Editor, Stage Editor, Week Editor, Menu Character Editor, Dialogue Editor, Dialogue Portrait Editor y Note Splash Editor.
 
-El paquete Web incluye los archivos reales del runtime:
-- `index.html`
-- `PsychEngine.js` (runtime JavaScript de Lime/OpenFL)
-- `manifest/default.json`
-- assets de Psych Engine y HaxeFlixel: canciones, charts, imágenes, personajes, sonidos y fuentes.
+Los editores web usan adaptadores de archivos para importar texto y guardar sus cambios desde el navegador.
 
-El HTML carga `PsychEngine.js` y ejecuta `lime.embed("PsychEngine", ...)`. El workflow de publicación conserva las rutas relativas del ZIP y comprueba el HTML, el JavaScript y el manifest antes de desplegar.
+## Conversión de recursos para HTML5
 
-## Fuentes originales utilizadas
+El build ejecuta un conversor de audio antes de compilar:
 
-La Release contiene dos paquetes distintos:
+- Examina los recursos OGG.
+- Crea un MP3 equivalente cuando no existe un MP3 con el mismo nombre.
+- Conserva los OGG originales.
+- La última build convirtió **32 archivos OGG** que no tenían equivalente MP3.
 
-| Paquete | Contenido | Uso |
-|---|---|---|
-| `PsychEngine.v1.0.1.zip` | Build Web HTML5 con HTML, JavaScript, manifest y assets | Base de la versión de navegador publicada |
-| `FNF-PsychEngine-1.0.4.zip` | Código fuente Haxe de PC, `Project.xml`, source y assets | Fuente para la siguiente etapa: actualizar/adaptar el WebPort hacia 1.0.4 |
+El Stage Editor también convierte imágenes importadas a PNG usando el decodificador y el canvas del navegador. Los formatos aceptados por el selector son PNG, JPG/JPEG, WebP, GIF, BMP y AVIF. La imagen se convierte y se guarda en el almacenamiento local del sitio para poder usarla como sprite y conservarla al exportar el JSON del stage.
 
-**Diferencia de versiones:** el juego que está publicado ahora es Web 1.0.1. El source PC 1.0.4 ya está identificado y se conserva como referencia; todavía no se han integrado todos sus cambios en el runtime Web 1.0.1. No se debe presentar la versión actual como Psych Engine 1.0.4.
+### Límites actuales del conversor
 
-## Workflows
+- La conversión de imágenes funciona para formatos que el navegador puede decodificar. Formatos como PSD, TGA, TIFF o HEIC no se convierten automáticamente en esta versión.
+- Un GIF importado se aplana a una imagen PNG estática; para un sprite animado se necesita su atlas y sus datos de animación aparte.
+- La importación de imágenes tiene un límite de 16 megapíxeles y un límite conservador de almacenamiento local; las imágenes demasiado grandes se deben reducir antes de importarlas.
+- Los archivos de texto JSON, XML, TXT, HJSON y Lua pueden leerse como texto. No se convierten automáticamente entre estructuras o esquemas distintos.
+- La conversión OGG a MP3 se hace durante la build, no en el navegador.
+- El sistema de vídeo del motor aún requiere una adaptación específica para HTML5; convertir un vídeo por sí solo no garantiza que el motor pueda reproducirlo.
 
-- [Publish Psych Engine Web release to browser](https://github.com/mariojr1317/Psych-engine-webport/actions/workflows/publish-release-web.yml): descarga los dos paquetes de la Release, valida el contenido Web y publica el WebPort original en GitHub Pages.
-- [Inspect Web release package](https://github.com/mariojr1317/Psych-engine-webport/actions/workflows/inspect-web-release.yml): inventaría el paquete Web y verifica su entry point.
-- [Inspect supplied Psych Engine release packages](https://github.com/mariojr1317/Psych-engine-webport/actions/workflows/inspect-source-releases.yml): inspecciona el source PC 1.0.4 sin modificar la Release.
-- [Experimental PC-to-HTML5 build](https://github.com/mariojr1317/Psych-engine-webport/actions/workflows/build-engine-html5.yml): intenta compilar el source PC 1.0.4 para HTML5. Es experimental y no sustituye la versión Web ya publicada.
+## Compilación y publicación
 
-## Próximo objetivo
+El workflow principal descarga el source PC 1.0.4, convierte recursos, aplica adaptaciones HTML5, compila el runtime, verifica el paquete y publica el resultado en Pages.
 
-Actualizar la versión Web 1.0.1 para incorporar el source y los cambios de Psych Engine PC 1.0.4, manteniendo una build HTML5 ejecutable. Lua y la carga de mods se abordarán después de estabilizar esa base.
+- [Workflow de compilación y despliegue](https://github.com/mariojr1317/Psych-engine-webport/actions/workflows/build-engine-html5.yml)
+- [Última ejecución exitosa con el conversor](https://github.com/mariojr1317/Psych-engine-webport/actions/runs/47693097665)
+- [Código del conversor de audio](tools/convert_web_assets.py)
+- [Parche de compatibilidad HTML5](patches/html5/patch_web_runtime.py)
 
-No se utiliza un minijuego sustituto ni archivos del mod VS Missa V3.
+Este repositorio es independiente de **VS Missa V3**; el mod no forma parte de este build.

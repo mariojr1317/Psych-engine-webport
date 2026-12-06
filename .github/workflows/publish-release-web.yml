@@ -1,0 +1,96 @@
+name: Publish Psych Engine Web release to browser
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/publish-release-web.yml"
+      - "README.md"
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy-web-release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment:
+      name: github-pages
+      url: \${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Checkout WebPort repository
+        uses: actions/checkout@v4
+
+      - name: Download the supplied Psych Engine PC 1.0.4 release
+        run: |
+          mkdir -p release-source
+          curl --fail --location --retry 3 \
+            "https://github.com/mariojr1317/Psych-engine-webport/releases/download/psych-engine/FNF-PsychEngine-1.0.4.zip" \
+            --output release-source/FNF-PsychEngine-1.0.4.zip
+          unzip -p release-source/FNF-PsychEngine-1.0.4.zip FNF-PsychEngine-1.0.4/LICENSE \
+            > release-source/LICENSE-PsychEngine-PC-1.0.4.txt
+          test -s release-source/LICENSE-PsychEngine-PC-1.0.4.txt
+
+      - name: Download the supplied Psych Engine Web 1.0.1 release
+        run: |
+          curl --fail --location --retry 3 \
+            "https://github.com/mariojr1317/Psych-engine-webport/releases/download/psych-engine/PsychEngine.v1.0.1.zip" \
+            --output release-source/PsychEngine.v1.0.1.zip
+          mkdir -p release-web/extracted webport-build
+          unzip -q release-source/PsychEngine.v1.0.1.zip -d release-web/extracted
+
+      - name: Verify the browser engine package
+        run: |
+          WEB_ROOT="release-web/extracted/PsychEngine v1.0.1"
+          test -s "$WEB_ROOT/index.html"
+          test -s "$WEB_ROOT/PsychEngine.js"
+          test -s "$WEB_ROOT/manifest/default.json"
+          test -d "$WEB_ROOT/assets"
+          node --check "$WEB_ROOT/PsychEngine.js"
+          grep -q 'PsychEngine.js' "$WEB_ROOT/index.html"
+          grep -q 'lime.embed' "$WEB_ROOT/index.html"
+
+      - name: Prepare the exact Web release for GitHub Pages
+        run: |
+          WEB_ROOT="release-web/extracted/PsychEngine v1.0.1"
+          cp -a "$WEB_ROOT"/. webport-build/
+          cp release-source/LICENSE-PsychEngine-PC-1.0.4.txt webport-build/
+          cat > webport-build/WEBPORT-SOURCE.txt <<'EOF'
+          Published browser runtime: PsychEngine.v1.0.1.zip
+          Source release: https://github.com/mariojr1317/Psych-engine-webport/releases/tag/psych-engine
+          PC source release retained for the next porting/update stage:
+          FNF-PsychEngine-1.0.4.zip
+          
+          This deployment uses the supplied Web release files unchanged.
+          It is not the experimental JS minigame previously removed from this repository.
+          EOF
+          rm -rf webport-build/__MACOSX
+          find webport-build -name .DS_Store -type f -delete
+          echo "HTML entry point:"
+          test -s webport-build/index.html
+          echo "JS runtime:"
+          test -s webport-build/PsychEngine.js
+          echo "Total deployed files:"
+          find webport-build -type f | wc -l
+          du -sh webport-build
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+        with:
+          enablement: true
+
+      - name: Upload supplied Web release to Pages
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: webport-build
+
+      - name: Publish Psych Engine Web
+        id: deployment
+        uses: actions/deploy-pages@v4

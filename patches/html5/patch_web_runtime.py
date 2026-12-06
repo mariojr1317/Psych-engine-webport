@@ -773,6 +773,11 @@ class WebPortImageCache
         WebPortFile.saveContent("webport-images/" + key + ".b64", base64);
     }
 
+    public static function getEncoded(key:String):String
+    {
+        return WebPortFile.getContent("webport-images/" + key + ".b64");
+    }
+
     public static function getGraphic(key:String, onComplete:FlxGraphic->Void):Void
     {
         if (graphics.exists(key))
@@ -817,5 +822,104 @@ for editor_file in editor_root.rglob("*.hx"):
             "#if (sys || (js && html5))\\n\\t\\tvar fullPath:String = null;",
         )
     editor_file.write_text(source, encoding="utf-8")
+
+stage_editor = ROOT / "source/states/editors/StageEditorState.hx"
+replace_once(
+    stage_editor,
+    "import backend.StageData;",
+    "import backend.StageData;\\nimport backend.WebPortImageCache;",
+)
+
+# Accept browser-decodable image formats. They are normalized to PNG before use.
+replace_once(
+    stage_editor,
+    "final filters = [new FileFilter('PNG (Image)', '*.png'), new FileFilter('XML (Sparrow)', '*.xml'), new FileFilter('JSON (Aseprite)', '*.json'), new FileFilter('TXT (Packer)', '*.txt')];",
+    "final filters = [new FileFilter('Browser Images (PNG/JPG/WEBP/GIF/BMP/AVIF)', '*.png;*.jpg;*.jpeg;*.webp;*.gif;*.bmp;*.avif'), new FileFilter('XML (Sparrow)', '*.xml'), new FileFilter('JSON (Aseprite)', '*.json'), new FileFilter('TXT (Packer)', '*.txt')];",
+)
+
+replace_once(
+    stage_editor,
+    "sprite.loadGraphic(Paths.image(v));",
+    """#if (js && html5)
+                    if (StringTools.startsWith(v, 'webport-imports/'))
+                    {
+                        WebPortImageCache.getGraphic(v, function(graphic:FlxGraphic)
+                        {
+                            if (graphic != null && sprite != null)
+                            {
+                                sprite.loadGraphic(graphic);
+                                sprite.updateHitbox();
+                            }
+                        });
+                    }
+                    else
+                    #end
+                    sprite.loadGraphic(Paths.image(v));""",
+)
+
+replace_once(
+    stage_editor,
+    "this.type = data.type;\\n\\t\\tswitch(this.type)",
+    """this.type = data.type;
+        #if (js && html5)
+        if (data.image != null && data.imageData != null)
+            WebPortImageCache.importEncoded(data.image, data.imageData);
+        #end
+        switch(this.type)""",
+)
+
+replace_once(
+    stage_editor,
+    "obj.image = image;\\n\\t\\t\\t\\t\\tobj.antialiasing = antialiasing;",
+    """obj.image = image;
+                    #if (js && html5)
+                    if (StringTools.startsWith(image, 'webport-imports/'))
+                    {
+                        var embeddedImage = WebPortImageCache.getEncoded(image);
+                        if (embeddedImage != null) obj.imageData = embeddedImage;
+                    }
+                    #end
+                    obj.antialiasing = antialiasing;""",
+)
+
+replace_once(
+    stage_editor,
+    "#if sys\\n\\t\\tvar fullPath:String = null;",
+    """#if (js && html5)
+        var imageKey = (cast _file:backend.WebPortFileReference).convertedImageKey;
+        if (imageKey != null)
+        {
+            _file = null;
+            if (_makeNewSprite == 'animatedSprite')
+            {
+                showOutput('The image was converted to PNG. Add atlas XML/JSON/TXT separately for an animated sprite.', true);
+                _makeNewSprite = null;
+                return;
+            }
+            if (_makeNewSprite != null)
+                insertMeta(new StageEditorMetaSprite({type: _makeNewSprite, name: findUnoccupiedName()}, new ModchartSprite()));
+            var selected = getSelected();
+            if (selected == null)
+            {
+                showOutput('Select a sprite first, or create a new sprite before importing an image.', true);
+                _makeNewSprite = null;
+                return;
+            }
+            tryLoadImage(selected, imageKey);
+            if (_makeNewSprite != null)
+            {
+                selected.sprite.x = Math.round(FlxG.camera.scroll.x + FlxG.width/2 - selected.sprite.width/2);
+                selected.sprite.y = Math.round(FlxG.camera.scroll.y + FlxG.height/2 - selected.sprite.height/2);
+                posTxt.visible = true;
+                posTxt.text = 'X: ' + selected.sprite.x + '\\nY: ' + selected.sprite.y;
+            }
+            _makeNewSprite = null;
+            showOutput('Image converted to PNG and loaded into the Stage Editor.');
+            return;
+        }
+        #end
+        #if sys
+        var fullPath:String = null;""",
+)
 
 print("Applied HTML5 compatibility changes to the supplied Psych Engine 1.0.4 source.")

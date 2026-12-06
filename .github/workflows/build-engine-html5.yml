@@ -42,17 +42,31 @@ jobs:
         run: |
           set -euo pipefail
           haxelib setup "$HOME/haxelib"
-          haxelib install hxcpp --quiet
-          haxelib install flixel 5.6.1 --quiet
-          haxelib install flixel-addons 3.2.2 --quiet
-          haxelib install flixel-tools 1.5.1 --quiet
-          haxelib install tjson 1.4.0 --quiet
-          haxelib install lime 8.1.2 --quiet
-          haxelib install openfl 9.3.3 --quiet
-          haxelib git flxanimate https://github.com/Dot-Stuff/flxanimate 768740a56b26aa0c072720e0d1236b94afe68e3e
-          haxelib git funkin.vis https://github.com/FunkinCrew/funkVis 22b1ce089dd924f15cdc4632397ef3504d464e90
-          haxelib git grig.audio https://gitlab.com/haxe-grig/grig.audio.git cbf91e2180fd2e374924fe74844086aab7891666
-          haxelib run lime setup html5
+
+          retry_haxelib() {
+            local attempt=1
+            until "$@"; do
+              if [ "$attempt" -ge 5 ]; then
+                echo "Haxelib command failed after 5 attempts: $*" >&2
+                return 1
+              fi
+              echo "Haxelib service/network error; retrying attempt $((attempt + 1))/5..." >&2
+              sleep $((attempt * 5))
+              attempt=$((attempt + 1))
+            done
+          }
+
+          retry_haxelib haxelib install hxcpp --quiet
+          retry_haxelib haxelib install flixel 5.6.1 --quiet
+          retry_haxelib haxelib install flixel-addons 3.2.2 --quiet
+          retry_haxelib haxelib install flixel-tools 1.5.1 --quiet
+          retry_haxelib haxelib install tjson 1.4.0 --quiet
+          retry_haxelib haxelib install lime 8.1.2 --quiet
+          retry_haxelib haxelib install openfl 9.3.3 --quiet
+          retry_haxelib haxelib git flxanimate https://github.com/Dot-Stuff/flxanimate 768740a56b26aa0c072720e0d1236b94afe68e3e
+          retry_haxelib haxelib git funkin.vis https://github.com/FunkinCrew/funkVis 22b1ce089dd924f15cdc4632397ef3504d464e90
+          retry_haxelib haxelib git grig.audio https://gitlab.com/haxe-grig/grig.audio.git cbf91e2180fd2e374924fe74844086aab7891666
+          retry_haxelib haxelib run lime setup html5
 
       - name: Validate patch script syntax
         run: python3 -m py_compile patches/html5/patch_web_runtime.py

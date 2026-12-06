@@ -229,7 +229,109 @@ for editor_file in editor_root.rglob("*.hx"):
     )
     editor_file.write_text(guarded, encoding="utf-8")
 
+# Browser global imports: keep js.html APIs available, but bind native-style
+# File/FileSystem names to safe wrappers for packed OpenFL assets.
+global_imports = ROOT / "source/import.hx"
+replace_once(
+    global_imports,
+    """#elseif js
+import js.html.*;
+#end""",
+    """#elseif js
+import js.html.*;
+import backend.WebPortFile as File;
+import backend.WebPortFileSystem as FileSystem;
+#end""",
+)
+
+# Resolve Psych Engine's own Option class explicitly instead of js.html.Option.
+for settings_file in [
+    ROOT / "source/options/GameplaySettingsSubState.hx",
+    ROOT / "source/options/GraphicsSettingsSubState.hx",
+    ROOT / "source/options/VisualsSettingsSubState.hx",
+]:
+    source = settings_file.read_text(encoding="utf-8")
+    anchor = "package options;"
+    if source.count(anchor) != 1:
+        raise SystemExit(f"{settings_file}: expected one package declaration")
+    explicit = (
+        "package options;\n\n"
+        "import options.Option;\n"
+        "import options.Option.OptionType;"
+    )
+    source = source.replace(anchor, explicit, 1)
+    settings_file.write_text(source, encoding="utf-8")
+
+# These error screens point to the desktop Week Editor when no weeks exist.
+for state_file in [
+    ROOT / "source/states/StoryMenuState.hx",
+    ROOT / "source/states/FreeplayState.hx",
+]:
+    replace_once(
+        state_file,
+        "function() MusicBeatState.switchState(new states.editors.WeekEditorState()),",
+        """#if desktop
+\t\t\t\tfunction() MusicBeatState.switchState(new states.editors.WeekEditorState()),
+\t\t\t\t#else
+\t\t\t\tfunction() MusicBeatState.switchState(new states.MainMenuState()),
+\t\t\t\t#end""",
+    )
+
 backend = ROOT / "source/backend"
+(backend / "WebPortFile.hx").write_text(
+    """package backend;
+
+import openfl.utils.Assets;
+import openfl.utils.AssetType;
+
+/** File access backed by assets embedded in the browser build. */
+class WebPortFile
+{
+    public static function getContent(path:String):String
+    {
+        try
+        {
+            if (Assets.exists(path, AssetType.TEXT))
+                return Assets.getText(path);
+        }
+        catch (e:Dynamic)
+        {
+            trace('WebPortFile could not read asset: $path ($e)');
+        }
+        return "";
+    }
+
+    public static function saveContent(path:String, _content:String):Void
+    {
+        trace('WebPortFile: writing local files is unavailable in the browser: $path');
+    }
+}
+""",
+    encoding="utf-8",
+)
+
+(backend / "WebPortFileSystem.hx").write_text(
+    """package backend;
+
+import openfl.utils.Assets;
+
+/** Directory/file-system facade for a browser build with packaged assets only. */
+class WebPortFileSystem
+{
+    public static function exists(path:String):Bool
+    {
+        try return Assets.exists(path) catch (e:Dynamic) return false;
+    }
+
+    public static function isDirectory(_path:String):Bool return false;
+    public static function readDirectory(_path:String):Array<String> return [];
+    public static function createDirectory(_path:String):Void {}
+    public static function deleteFile(_path:String):Void {}
+}
+""",
+    encoding="utf-8",
+)
+
 (backend / "WebPortFixedThreadPool.hx").write_text(
     """package backend;
 

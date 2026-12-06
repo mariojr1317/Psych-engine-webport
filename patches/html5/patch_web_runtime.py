@@ -18,20 +18,53 @@ source = loading.read_text(encoding="utf-8")
 changes = [
 (
 '''import lime.app.Future;
-import sys.thread.FixedThreadPool;''',
+import sys.thread.FixedThreadPool;
+import haxe.Json;
+import lime.utils.Assets;
+import openfl.display.BitmapData;
+import openfl.utils.AssetType;
+import openfl.utils.Assets as OpenFlAssets;
+import flixel.graphics.FlxGraphic;
+import flixel.system.FlxAssets;
+import flixel.FlxState;
+
+import flash.media.Sound;
+
+import backend.Song;
+import backend.StageData;
+import objects.Character;
+
+import sys.thread.Thread;
+import sys.thread.Mutex;
+
+import objects.Note;
+import objects.NoteSplash;''',
 '''import lime.app.Future;
 #if html5
 import backend.WebPortFixedThreadPool;
 import backend.WebPortMutex;
 #else
-import sys.thread.FixedThreadPool;'''
-),
-(
-'''import sys.thread.Thread;
-import sys.thread.Mutex;''',
-'''import sys.thread.Thread;
+import sys.thread.FixedThreadPool;
+import sys.thread.Thread;
 import sys.thread.Mutex;
-#end'''
+#end
+import haxe.Json;
+import lime.utils.Assets;
+import openfl.display.BitmapData;
+import openfl.utils.AssetType;
+import openfl.utils.Assets as OpenFlAssets;
+import flixel.graphics.FlxGraphic;
+import flixel.system.FlxAssets;
+import flixel.FlxState;
+
+import flash.media.Sound;
+
+import backend.Song;
+import backend.StageData;
+import objects.Character;
+
+import objects.Note;
+import objects.NoteSplash;'''
 ),
 (
 '''static var mutex:Mutex;
@@ -86,7 +119,7 @@ import sys.thread.Mutex;
 \t\tmutex = new Mutex();
 \t\t#end'''
 )
-]
+
 for old, new in changes:
     count = source.count(old)
     if count != 1:

@@ -826,6 +826,12 @@ for editor_file in editor_root.rglob("*.hx"):
 stage_editor = ROOT / "source/states/editors/StageEditorState.hx"
 replace_once(
     stage_editor,
+    "import flixel.FlxObject;",
+    "import flixel.FlxObject;\\nimport flixel.graphics.FlxGraphic;",
+)
+
+replace_once(
+    stage_editor,
     "import backend.StageData;",
     "import backend.StageData;\nimport backend.WebPortImageCache;",
 )

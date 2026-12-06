@@ -1,22 +1,10 @@
-name: Build Psych Engine HTML5 from supplied release
+name: Experimental PC 1.0.4 to HTML5 build
 
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths:
-      - "patches/html5/**"
-      - ".github/workflows/build-engine-html5.yml"
-      - "README.md"
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
-
-concurrency:
-  group: psych-engine-html5-build
-  cancel-in-progress: true
 
 jobs:
   build-html5:
@@ -26,7 +14,7 @@ jobs:
       - name: Checkout WebPort configuration
         uses: actions/checkout@v4
 
-      - name: Download the PC 1.0.4 source from this repository's Release
+      - name: Download PC 1.0.4 source from this repository's Release
         run: |
           mkdir -p release-source
           curl --fail --location --retry 3 \
@@ -37,11 +25,6 @@ jobs:
           test -f extracted/FNF-PsychEngine-1.0.4/Project.xml
           test -f extracted/FNF-PsychEngine-1.0.4/source/Main.hx
           mv extracted/FNF-PsychEngine-1.0.4 engine-pc
-          curl --fail --location --retry 3 \
-            "https://github.com/mariojr1317/Psych-engine-webport/releases/download/psych-engine/Psych-Engine-Web-1.0.1.zip" \
-            --output release-source/Psych-Engine-Web-1.0.1.zip
-          unzip -p release-source/Psych-Engine-Web-1.0.1.zip Psych-Engine-Web-1.0.1/LICENSE \
-            > engine-pc/LICENSE-Web-1.0.1.txt
 
       - name: Set up Haxe
         uses: krdlab/setup-haxe@master
@@ -67,51 +50,32 @@ jobs:
       - name: Validate patch script syntax
         run: python3 -m py_compile patches/html5/patch_web_runtime.py
 
-      - name: Apply HTML5-specific compatibility patch to the release source
+      - name: Apply HTML5 compatibility patch to the supplied PC source
         run: python3 patches/html5/patch_web_runtime.py
 
-      - name: Compile the supplied Psych Engine source for HTML5
+      - name: Compile Psych Engine PC 1.0.4 for HTML5
         working-directory: engine-pc
         run: haxelib run lime build html5 -release -D officialBuild
 
-      - name: Verify and package the browser output
+      - name: Verify and package experimental output
         working-directory: engine-pc
         run: |
-          test -f export/release/html5/bin/index.html
-          mkdir -p "$GITHUB_WORKSPACE/webport-build"
-          cp -a export/release/html5/bin/. "$GITHUB_WORKSPACE/webport-build/"
-          cp LICENSE "$GITHUB_WORKSPACE/webport-build/LICENSE-PsychEngine.txt"
-          cp LICENSE-Web-1.0.1.txt "$GITHUB_WORKSPACE/webport-build/LICENSE-Web-1.0.1.txt"
-          cat > "$GITHUB_WORKSPACE/webport-build/WEBPORT-BUILD-INFO.txt" <<'EOF'
-          Source: FNF-PsychEngine-1.0.4.zip from the psych-engine Release
-          Build target: Lime/OpenFL HTML5
-          This is an experimental browser port. Native-only features may be unavailable.
+          test -s export/release/html5/bin/index.html
+          mkdir -p "$GITHUB_WORKSPACE/experimental-build"
+          cp -a export/release/html5/bin/. "$GITHUB_WORKSPACE/experimental-build/"
+          cp LICENSE "$GITHUB_WORKSPACE/experimental-build/LICENSE-PsychEngine-PC-1.0.4.txt"
+          cat > "$GITHUB_WORKSPACE/experimental-build/BUILD-INFO.txt" <<'EOF'
+          Experimental build from the FNF-PsychEngine-1.0.4.zip source Release.
+          This is a separate experimental compile; the currently published browser
+          version is the supplied PsychEngine.v1.0.1.zip Web release.
           EOF
-          cd "$GITHUB_WORKSPACE/webport-build"
-          zip -qr "$GITHUB_WORKSPACE/psych-engine-html5-1.0.4-webport.zip" .
+          cd "$GITHUB_WORKSPACE/experimental-build"
+          zip -qr "$GITHUB_WORKSPACE/psych-engine-pc-1.0.4-experimental-html5.zip" .
 
-      - name: Upload executable browser package
+      - name: Upload experimental browser build
         uses: actions/upload-artifact@v4
         with:
-          name: psych-engine-html5-1.0.4-webport
-          path: psych-engine-html5-1.0.4-webport.zip
+          name: psych-engine-pc-1.0.4-experimental-html5
+          path: psych-engine-pc-1.0.4-experimental-html5.zip
           if-no-files-found: error
           retention-days: 30
-
-      - name: Configure GitHub Pages
-        uses: actions/configure-pages@v5
-        with:
-          enablement: true
-
-      - name: Upload browser build to Pages
-        uses: actions/upload-pages-artifact@v3
-        with:
-          path: webport-build
-
-      - name: Publish the compiled Psych Engine to GitHub Pages
-        id: deployment
-        uses: actions/deploy-pages@v4
-
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}

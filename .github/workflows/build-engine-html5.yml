@@ -21,6 +21,7 @@ jobs:
 
       - name: Download PC 1.0.4 source from this repository's Release
         run: |
+          set -euo pipefail
           mkdir -p release-source
           curl --fail --location --retry 3 \
             "https://github.com/mariojr1317/Psych-engine-webport/releases/download/psych-engine/FNF-PsychEngine-1.0.4.zip" \
@@ -39,6 +40,7 @@ jobs:
       - name: Install Haxe libraries
         working-directory: engine-pc
         run: |
+          set -euo pipefail
           haxelib setup "$HOME/haxelib"
           haxelib install hxcpp --quiet
           haxelib install flixel 5.6.1 --quiet
@@ -65,21 +67,32 @@ jobs:
       - name: Verify and package integrated HTML5 candidate
         working-directory: engine-pc
         run: |
-          test -s export/release/html5/bin/index.html
+          set -euo pipefail
+          OUT="export/release/html5/bin"
+          test -s "$OUT/index.html"
+          test -s "$OUT/PsychEngine.js"
+          test -s "$OUT/manifest/default.json"
+          test -d "$OUT/assets"
+          grep -q 'PsychEngine.js' "$OUT/index.html"
+          grep -q 'lime.embed' "$OUT/index.html"
+          node --check "$OUT/PsychEngine.js"
+
           mkdir -p "$GITHUB_WORKSPACE/integrated-build"
-          cp -a export/release/html5/bin/. "$GITHUB_WORKSPACE/integrated-build/"
+          cp -a "$OUT"/. "$GITHUB_WORKSPACE/integrated-build/"
           cp LICENSE "$GITHUB_WORKSPACE/integrated-build/LICENSE-PsychEngine-PC-1.0.4.txt"
           cat > "$GITHUB_WORKSPACE/integrated-build/BUILD-INFO.txt" <<'EOF'
-          Integrated HTML5 candidate compiled from the supplied FNF-PsychEngine-1.0.4.zip source Release.
-          It is not published to Pages until the build and browser checks pass.
+          HTML5 candidate compiled from the supplied FNF-PsychEngine-1.0.4.zip source Release.
+          This artifact is published only after the separate Pages deployment workflow verifies it.
           EOF
+
           cd "$GITHUB_WORKSPACE/integrated-build"
           zip -qr "$GITHUB_WORKSPACE/psych-engine-pc-1.0.4-html5-candidate.zip" .
+          test -s "$GITHUB_WORKSPACE/psych-engine-pc-1.0.4-html5-candidate.zip"
 
       - name: Upload integrated Psych Engine 1.0.4 browser candidate
         uses: actions/upload-artifact@v4
         with:
           name: psych-engine-pc-1.0.4-html5-candidate
-          path: psych-engine-pc-1.0.4-experimental-html5.zip
+          path: psych-engine-pc-1.0.4-html5-candidate.zip
           if-no-files-found: error
           retention-days: 30

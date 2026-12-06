@@ -6,6 +6,7 @@ on:
     branches: [main]
     paths:
       - ".github/workflows/build-engine-html5.yml"
+      - "patches/html5/patch_web_runtime.py"
 
 permissions:
   contents: read
@@ -57,29 +58,28 @@ jobs:
       - name: Apply HTML5 compatibility patch to the supplied PC source
         run: python3 patches/html5/patch_web_runtime.py
 
-      - name: Compile Psych Engine PC 1.0.4 for HTML5
+      - name: Compile integrated Psych Engine PC 1.0.4 for HTML5
         working-directory: engine-pc
         run: haxelib run lime build html5 -release -D officialBuild
 
-      - name: Verify and package experimental output
+      - name: Verify and package integrated HTML5 candidate
         working-directory: engine-pc
         run: |
           test -s export/release/html5/bin/index.html
-          mkdir -p "$GITHUB_WORKSPACE/experimental-build"
-          cp -a export/release/html5/bin/. "$GITHUB_WORKSPACE/experimental-build/"
-          cp LICENSE "$GITHUB_WORKSPACE/experimental-build/LICENSE-PsychEngine-PC-1.0.4.txt"
-          cat > "$GITHUB_WORKSPACE/experimental-build/BUILD-INFO.txt" <<'EOF'
-          Experimental build from the FNF-PsychEngine-1.0.4.zip source Release.
-          This is a separate experimental compile; the currently published browser
-          version is the supplied PsychEngine.v1.0.1.zip Web release.
+          mkdir -p "$GITHUB_WORKSPACE/integrated-build"
+          cp -a export/release/html5/bin/. "$GITHUB_WORKSPACE/integrated-build/"
+          cp LICENSE "$GITHUB_WORKSPACE/integrated-build/LICENSE-PsychEngine-PC-1.0.4.txt"
+          cat > "$GITHUB_WORKSPACE/integrated-build/BUILD-INFO.txt" <<'EOF'
+          Integrated HTML5 candidate compiled from the supplied FNF-PsychEngine-1.0.4.zip source Release.
+          It is not published to Pages until the build and browser checks pass.
           EOF
-          cd "$GITHUB_WORKSPACE/experimental-build"
-          zip -qr "$GITHUB_WORKSPACE/psych-engine-pc-1.0.4-experimental-html5.zip" .
+          cd "$GITHUB_WORKSPACE/integrated-build"
+          zip -qr "$GITHUB_WORKSPACE/psych-engine-pc-1.0.4-html5-candidate.zip" .
 
-      - name: Upload experimental browser build
+      - name: Upload integrated Psych Engine 1.0.4 browser candidate
         uses: actions/upload-artifact@v4
         with:
-          name: psych-engine-pc-1.0.4-experimental-html5
+          name: psych-engine-pc-1.0.4-html5-candidate
           path: psych-engine-pc-1.0.4-experimental-html5.zip
           if-no-files-found: error
           retention-days: 30

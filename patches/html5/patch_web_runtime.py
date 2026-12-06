@@ -317,7 +317,7 @@ replace_once(
 replace_once(
     file_dialog,
     "import haxe.Exception;",
-    "import haxe.Exception;\\nimport haxe.io.Path;",
+    "import haxe.Exception;\nimport haxe.io.Path;",
 )
 
 preload_dialog = ROOT / "source/states/editors/content/PreloadListSubState.hx"

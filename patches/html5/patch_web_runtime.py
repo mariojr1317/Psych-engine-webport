@@ -154,6 +154,12 @@ replace_once(
     "#if desktop\nimport states.editors.MasterEditorMenu;\n#end",
 )
 
+replace_once(
+    main_menu,
+    "#if desktop\\n\\t\\t\\tif (controls.justPressed('debug_1'))",
+    "#if (desktop || html5)\\n\\t\\t\\tif (controls.justPressed('debug_1'))",
+)
+
 play_state = ROOT / "source/states/PlayState.hx"
 replace_once(
     play_state,
@@ -239,6 +245,12 @@ editor_root = ROOT / "source/states/editors"
 for editor_file in editor_root.rglob("*.hx"):
     content = editor_file.read_text(encoding="utf-8")
     if "// WEBPORT: DESKTOP-ONLY EDITOR GUARD" in content:
+        content = content.replace(
+            "// WEBPORT: DESKTOP-ONLY EDITOR GUARD\\n#if desktop",
+            "// WEBPORT: DESKTOP-ONLY EDITOR GUARD\\n#if (desktop || html5)",
+            1,
+        )
+        editor_file.write_text(content, encoding="utf-8")
         continue
     lines = content.splitlines(keepends=True)
     package_index = next(
@@ -249,7 +261,7 @@ for editor_file in editor_root.rglob("*.hx"):
         raise SystemExit(f"{editor_file}: no package declaration found")
     guarded = (
         "".join(lines[: package_index + 1])
-        + "\n// WEBPORT: DESKTOP-ONLY EDITOR GUARD\n#if desktop\n"
+        + "\n// WEBPORT: DESKTOP-ONLY EDITOR GUARD\n#if (desktop || html5)\n"
         + "".join(lines[package_index + 1 :])
         + "\n#end\n"
     )
@@ -257,6 +269,14 @@ for editor_file in editor_root.rglob("*.hx"):
 
 # Browser global imports: keep js.html APIs available, but bind native-style
 # File/FileSystem names to safe wrappers for packed OpenFL assets.
+# Enable packaged-asset folder enumeration for the Stage Editor in HTML5.
+stage_editor = ROOT / "source/states/editors/StageEditorState.hx"
+replace_once(
+    stage_editor,
+    "#if sys\\n\\t\\tfor (folder in FileSystem.readDirectory('assets/'))",
+    "#if (sys || (js && html5))\\n\\t\\tfor (folder in FileSystem.readDirectory('assets/'))",
+)
+
 global_imports = ROOT / "source/import.hx"
 replace_once(
     global_imports,
@@ -288,6 +308,18 @@ for settings_file in [
     source = source.replace(anchor, explicit, 1)
     settings_file.write_text(source, encoding="utf-8")
 
+file_dialog = ROOT / "source/states/editors/content/FileDialogHandler.hx"
+replace_once(
+    file_dialog,
+    "import sys.io.File;",
+    "#if sys\\nimport sys.io.File;\\n#end",
+)
+replace_once(
+    file_dialog,
+    "class FileReferenceCustom extends FileReference",
+    "class FileReferenceCustom extends backend.WebPortFileReference",
+)
+
 # These error screens point to the desktop Week Editor when no weeks exist.
 for state_file in [
     ROOT / "source/states/StoryMenuState.hx",
@@ -303,33 +335,118 @@ for state_file in [
 \t\t\t\t#end""",
     )
 
+# Browser-backed file storage, directory listing and HTML5 file import support.
 backend = ROOT / "source/backend"
+
 (backend / "WebPortFile.hx").write_text(
     """package backend;
 
+import haxe.io.Bytes;
 import openfl.utils.Assets;
 import openfl.utils.AssetType;
+#if (js && html5)
+import js.Browser;
+#end
 
-/** File access backed by assets embedded in the browser build. */
 class WebPortFile
 {
-    public static function getContent(path:String):String
+    static inline var PREFIX:String = "psych-engine-webport:files:";
+
+    public static function normalizePath(path:String):String
     {
-        try
-        {
-            if (Assets.exists(path, AssetType.TEXT))
-                return Assets.getText(path);
-        }
-        catch (e:Dynamic)
-        {
-            trace('WebPortFile could not read asset: $path ($e)');
-        }
-        return "";
+        var value = StringTools.replace(path, "\\\\", "/");
+        while (StringTools.startsWith(value, "./"))
+            value = value.substr(2);
+        while (StringTools.startsWith(value, "/"))
+            value = value.substr(1);
+        return value;
     }
 
-    public static function saveContent(path:String, _content:String):Void
+    static function key(path:String):String return PREFIX + normalizePath(path);
+
+    public static function exists(path:String):Bool
     {
-        trace('WebPortFile: writing local files is unavailable in the browser: $path');
+        #if (js && html5)
+        try if (Browser.window.localStorage.getItem(key(path)) != null) return true catch (e:Dynamic) {}
+        #end
+        var value = normalizePath(path);
+        try
+        {
+            return Assets.exists(value, AssetType.TEXT)
+                || Assets.exists(value, AssetType.BINARY)
+                || Assets.exists(value, AssetType.IMAGE)
+                || Assets.exists(value, AssetType.SOUND)
+                || Assets.exists(value, AssetType.MUSIC)
+                || Assets.exists(value, AssetType.FONT);
+        }
+        catch (e:Dynamic) return false;
+    }
+
+    public static function getContent(path:String):String
+    {
+        #if (js && html5)
+        try
+        {
+            var stored = Browser.window.localStorage.getItem(key(path));
+            if (stored != null) return stored;
+        }
+        catch (e:Dynamic) {}
+        #end
+        var value = normalizePath(path);
+        try
+        {
+            if (Assets.exists(value, AssetType.TEXT))
+                return Assets.getText(value);
+        }
+        catch (e:Dynamic) trace('Cannot read asset $value: $e');
+        return null;
+    }
+
+    public static function saveContent(path:String, content:String):Void
+    {
+        #if (js && html5)
+        try Browser.window.localStorage.setItem(key(path), content)
+        catch (e:Dynamic) trace('Cannot save $path in browser storage: $e');
+        #else
+        trace('WebPortFile: writing local files is unavailable: $path');
+        #end
+    }
+
+    public static function deleteStored(path:String):Void
+    {
+        #if (js && html5)
+        try Browser.window.localStorage.removeItem(key(path)) catch (e:Dynamic) {}
+        #end
+    }
+
+    public static function getBytes(path:String):Bytes
+    {
+        var value = getContent(path);
+        return value != null ? Bytes.ofString(value) : null;
+    }
+
+    public static function saveBytes(path:String, value:Bytes):Void
+    {
+        if (value != null) saveContent(path, value.toString());
+    }
+
+    public static function listStoredPaths():Array<String>
+    {
+        var result:Array<String> = [];
+        #if (js && html5)
+        try
+        {
+            var storage = Browser.window.localStorage;
+            for (i in 0...storage.length)
+            {
+                var storedKey = storage.key(i);
+                if (storedKey != null && StringTools.startsWith(storedKey, PREFIX))
+                    result.push(storedKey.substr(PREFIX.length));
+            }
+        }
+        catch (e:Dynamic) {}
+        #end
+        return result;
     }
 }
 """,
@@ -340,55 +457,35 @@ class WebPortFile
     """package backend;
 
 import openfl.utils.Assets;
-import openfl.utils.AssetType;
 
-/** Read-only file-system facade backed by the browser's packaged asset manifest. */
 class WebPortFileSystem
 {
-    static function cleanPath(path:String):String
-    {
-        var value = StringTools.replace(path, "\\\\", "/");
-        while (StringTools.startsWith(value, "./"))
-            value = value.substr(2);
-        if (StringTools.startsWith(value, "default:"))
-            value = value.substr("default:".length);
-        return value;
-    }
-
     static function assetNames():Array<String>
     {
         var result:Array<String> = [];
-        for (asset in Assets.list())
+        try
         {
-            var name = cleanPath(asset);
-            if (!result.contains(name))
-                result.push(name);
+            for (asset in Assets.list())
+                if (!result.contains(WebPortFile.normalizePath(asset)))
+                    result.push(WebPortFile.normalizePath(asset));
         }
+        catch (e:Dynamic) {}
+        for (path in WebPortFile.listStoredPaths())
+            if (!result.contains(path))
+                result.push(path);
         return result;
     }
 
     public static function exists(path:String):Bool
     {
-        var value = cleanPath(path);
-        try
-        {
-            if (Assets.exists(value, AssetType.BINARY)
-                || Assets.exists(value, AssetType.TEXT)
-                || Assets.exists(value, AssetType.IMAGE)
-                || Assets.exists(value, AssetType.SOUND)
-                || Assets.exists(value, AssetType.MUSIC)
-                || Assets.exists(value, AssetType.FONT))
-                return true;
-        }
-        catch (e:Dynamic) {}
-        return isDirectory(value);
+        var value = WebPortFile.normalizePath(path);
+        return WebPortFile.exists(value) || isDirectory(value);
     }
 
     public static function isDirectory(path:String):Bool
     {
-        var prefix = cleanPath(path);
-        if (!StringTools.endsWith(prefix, "/"))
-            prefix += "/";
+        var prefix = WebPortFile.normalizePath(path);
+        if (!StringTools.endsWith(prefix, "/")) prefix += "/";
         for (asset in assetNames())
             if (StringTools.startsWith(asset, prefix) && asset.length > prefix.length)
                 return true;
@@ -397,27 +494,24 @@ class WebPortFileSystem
 
     public static function readDirectory(path:String):Array<String>
     {
-        var prefix = cleanPath(path);
-        if (!StringTools.endsWith(prefix, "/"))
-            prefix += "/";
+        var prefix = WebPortFile.normalizePath(path);
+        if (!StringTools.endsWith(prefix, "/")) prefix += "/";
         var result:Array<String> = [];
         for (asset in assetNames())
         {
-            if (!StringTools.startsWith(asset, prefix))
-                continue;
+            if (!StringTools.startsWith(asset, prefix)) continue;
             var remainder = asset.substr(prefix.length);
-            if (remainder.length == 0)
-                continue;
+            if (remainder.length == 0) continue;
             var slash = remainder.indexOf("/");
-            var entry = slash == -1 ? remainder : remainder.substr(0, slash);
-            if (!result.contains(entry))
-                result.push(entry);
+            var entry = slash < 0 ? remainder : remainder.substr(0, slash);
+            if (!result.contains(entry)) result.push(entry);
         }
+        result.sort(Reflect.compare);
         return result;
     }
 
     public static function createDirectory(_path:String):Void {}
-    public static function deleteFile(_path:String):Void {}
+    public static function deleteFile(path:String):Void WebPortFile.deleteStored(path);
 }
 """,
     encoding="utf-8",
@@ -425,17 +519,10 @@ class WebPortFileSystem
 
 (backend / "WebPortFixedThreadPool.hx").write_text(
     """package backend;
-
-/** Sequential scheduler for the single-threaded browser target. */
 class WebPortFixedThreadPool
 {
     public function new(_threadCount:Int) {}
-
-    public function run(task:Void->Void):Void
-    {
-        task();
-    }
-
+    public function run(task:Void->Void):Void task();
     public function shutdown():Void {}
 }
 """,
@@ -444,18 +531,64 @@ class WebPortFixedThreadPool
 
 (backend / "WebPortMutex.hx").write_text(
     """package backend;
-
-/** No-op lock for JavaScript's single-threaded execution model. */
 class WebPortMutex
 {
     public function new() {}
-
     public inline function acquire():Void {}
-
     public inline function release():Void {}
 }
 """,
     encoding="utf-8",
 )
+
+(backend / "WebPortFileReference.hx").write_text(
+    """package backend;
+
+import openfl.net.FileReference;
+import openfl.events.Event;
+
+class WebPortFileReference extends FileReference
+{
+    public function new()
+    {
+        super();
+        #if (js && html5)
+        addEventListener(Event.SELECT, onBrowserFileSelected);
+        addEventListener(Event.COMPLETE, onBrowserFileLoaded);
+        #end
+    }
+
+    function onBrowserFileSelected(_):Void
+    {
+        #if (js && html5)
+        @:privateAccess
+        __path = "webport-uploads/" + name;
+        load();
+        #end
+    }
+
+    function onBrowserFileLoaded(_):Void
+    {
+        #if (js && html5)
+        if (data != null)
+        {
+            try
+            {
+                data.position = 0;
+                WebPortFile.saveContent(__path, data.readUTFBytes(data.length));
+                data.position = 0;
+            }
+            catch (e:Dynamic)
+            {
+                trace('Uploaded file is not text: $name ($e)');
+            }
+        }
+        #end
+    }
+}
+""",
+    encoding="utf-8",
+)
+
 
 print("Applied HTML5 compatibility changes to the supplied Psych Engine 1.0.4 source.")

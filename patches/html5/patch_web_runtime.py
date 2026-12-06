@@ -197,7 +197,7 @@ replace_once(
 replace_once(
     cool_util,
     "import openfl.utils.Assets;",
-    "import openfl.utils.Assets;\\nimport openfl.utils.AssetType;",
+    "import openfl.utils.Assets;\nimport openfl.utils.AssetType;",
 )
 replace_once(
     cool_util,
@@ -209,7 +209,7 @@ week_data = ROOT / "source/backend/WeekData.hx"
 replace_once(
     week_data,
     "import openfl.utils.Assets as OpenFlAssets;",
-    "import openfl.utils.Assets as OpenFlAssets;\\nimport openfl.utils.AssetType;",
+    "import openfl.utils.Assets as OpenFlAssets;\nimport openfl.utils.AssetType;",
 )
 replace_once(
     week_data,

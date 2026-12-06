@@ -37,6 +37,11 @@ jobs:
           test -f extracted/FNF-PsychEngine-1.0.4/Project.xml
           test -f extracted/FNF-PsychEngine-1.0.4/source/Main.hx
           mv extracted/FNF-PsychEngine-1.0.4 engine-pc
+          curl --fail --location --retry 3 \
+            "https://github.com/mariojr1317/Psych-engine-webport/releases/download/psych-engine/Psych-Engine-Web-1.0.1.zip" \
+            --output release-source/Psych-Engine-Web-1.0.1.zip
+          unzip -p release-source/Psych-Engine-Web-1.0.1.zip LICENSE \
+            > engine-pc/LICENSE-Web-1.0.1.txt
 
       - name: Set up Haxe
         uses: krdlab/setup-haxe@master

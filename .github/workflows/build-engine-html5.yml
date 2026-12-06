@@ -7,6 +7,7 @@ on:
     paths:
       - ".github/workflows/build-engine-html5.yml"
       - "patches/html5/patch_web_runtime.py"
+      - "tools/convert_web_assets.py"
 
 permissions:
   contents: read
@@ -40,6 +41,15 @@ jobs:
           test -f extracted/FNF-PsychEngine-1.0.4/Project.xml
           test -f extracted/FNF-PsychEngine-1.0.4/source/Main.hx
           mv extracted/FNF-PsychEngine-1.0.4 engine-pc
+
+      - name: Convert OGG assets without MP3 twins for the HTML5 target
+        run: |
+          set -euo pipefail
+          if ! command -v ffmpeg >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends ffmpeg
+          fi
+          python3 tools/convert_web_assets.py engine-pc/assets
 
       - name: Set up Haxe
         uses: krdlab/setup-haxe@master

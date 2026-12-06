@@ -1,0 +1,41 @@
+name: Package browser demo
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "index.html"
+      - "web/**"
+      - "README.md"
+      - ".github/workflows/package-browser-demo.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Validate
+        run: |
+          test -s index.html
+          test -s web/game.js
+          test -s web/style.css
+          node --check web/game.js
+      - name: Create browser-ready ZIP
+        run: |
+          mkdir -p browser-demo
+          cp index.html README.md browser-demo/
+          cp -R web browser-demo/
+          cd browser-demo
+          zip -qr "$GITHUB_WORKSPACE/psych-engine-web-demo.zip" .
+      - name: Upload ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: psych-engine-web-demo
+          path: psych-engine-web-demo.zip
+          if-no-files-found: error
+          retention-days: 30

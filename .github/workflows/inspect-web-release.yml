@@ -1,0 +1,35 @@
+name: Inspect Web release package
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download the Web release
+        run: |
+          mkdir -p release-web
+          curl --fail --location --retry 3 \
+            "https://github.com/mariojr1317/Psych-engine-webport/releases/download/psych-engine/Psych-Engine-Web-1.0.1.zip" \
+            --output release-web/Psych-Engine-Web-1.0.1.zip
+      - name: Inspect archive and extract
+        run: |
+          unzip -l release-web/Psych-Engine-Web-1.0.1.zip | tee release-web/archive-list.txt
+          mkdir -p release-web/extracted
+          unzip -q release-web/Psych-Engine-Web-1.0.1.zip -d release-web/extracted
+          find release-web/extracted -maxdepth 5 -type f -printf '%P (%s bytes)\n' | sort | tee release-web/files.txt
+          echo "---- Detected browser entry points ----"
+          find release-web/extracted -type f \( -iname 'index.html' -o -iname '*.js' -o -iname '*.wasm' \) -printf '%P\n' | head -100
+      - name: Upload inspected package
+        uses: actions/upload-artifact@v4
+        with:
+          name: inspected-psych-engine-web-1.0.1
+          path: release-web/
+          if-no-files-found: error
+          retention-days: 7

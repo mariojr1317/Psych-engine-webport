@@ -1,11 +1,8 @@
 #!/usr/bin/env python3
-"""Generate Psych Engine's weekList.txt when the supplied PC source omits it.
+"""Ensure the HTML5 package has the base-game week index.
 
-The PC 1.0.4 source release contains week JSON files but may omit the index
-that WeekData.reloadWeekFiles() reads before loading either Story Mode or
-Freeplay. This build-time step creates the index inside the packaged
-base_game/shared/weeks directory, which Project.xml renames to
-assets/shared/weeks for the HTML5 build.
+Psych Engine reads weekList.txt from assets/shared/weeks, while the base-game
+week JSON files live under assets/base_game/shared/weeks before packaging.
 """
 
 from __future__ import annotations
@@ -30,22 +27,16 @@ def sort_key(name: str) -> tuple[int, int, str]:
 
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument(
-        "assets_dir",
-        type=Path,
-        help="Path to the extracted engine-pc/assets directory",
-    )
+    parser.add_argument("assets_dir", type=Path)
     args = parser.parse_args()
 
-    candidate_dirs = [
+    candidates = [
         args.assets_dir / "base_game" / "shared" / "weeks",
         args.assets_dir / "shared" / "weeks",
     ]
-    weeks_dir = next((path for path in candidate_dirs if path.is_dir()), None)
+    weeks_dir = next((path for path in candidates if path.is_dir()), None)
     if weeks_dir is None:
-        raise SystemExit(
-            "Could not find assets/base_game/shared/weeks or assets/shared/weeks"
-        )
+        raise SystemExit("Could not find the packaged base-game weeks directory")
 
     week_files = [
         path for path in weeks_dir.iterdir()
@@ -54,23 +45,23 @@ def main() -> int:
     if not week_files:
         raise SystemExit(f"No week JSON files found in {weeks_dir}")
 
-    index_file = weeks_dir / "weekList.txt"
-    if index_file.is_file():
-        existing = [
-            line.strip()
-            for line in index_file.read_text(encoding="utf-8").splitlines()
-            if line.strip()
-        ]
-        if existing:
-            print(
-                f"Keeping existing {index_file} with {len(existing)} entries."
-            )
-            return 0
+    # The engine asks Paths.getSharedPath('weeks/weekList.txt'), so the index
+    # belongs in assets/shared even though the JSON files are in base_game.
+    shared_weeks_dir = args.assets_dir / "shared" / "weeks"
+    index_dir = shared_weeks_dir if shared_weeks_dir.is_dir() else weeks_dir
+    index_dir.mkdir(parents=True, exist_ok=True)
+    index_file = index_dir / "weekList.txt"
 
     names = sorted((path.stem for path in week_files), key=sort_key)
-    index_file.write_text("\n".join(names) + "\n", encoding="utf-8")
+    expected = "\n".join(names) + "\n"
+    existing = index_file.read_text(encoding="utf-8") if index_file.is_file() else None
+    if existing != expected:
+        index_file.write_text(expected, encoding="utf-8")
+        action = "Generated"
+    else:
+        action = "Verified"
 
-    print(f"Generated {index_file} with {len(names)} week entries:")
+    print(f"{action} {index_file} with {len(names)} week entries:")
     for name in names:
         print(f"  - {name}")
     return 0

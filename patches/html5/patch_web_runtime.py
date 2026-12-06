@@ -316,6 +316,22 @@ replace_once(
 )
 replace_once(
     file_dialog,
+    "import haxe.Exception;",
+    "import haxe.Exception;\\nimport haxe.io.Path;",
+)
+
+preload_dialog = ROOT / "source/states/editors/content/PreloadListSubState.hx"
+replace_once(
+    preload_dialog,
+    "var exePath:String = Sys.getCwd().replace('\\\\', '/');",
+    """#if sys
+            var exePath:String = Sys.getCwd().replace('\\\\', '/');
+            #else
+            var exePath:String = '';
+            #end""",
+)
+replace_once(
+    file_dialog,
     "class FileReferenceCustom extends FileReference",
     "class FileReferenceCustom extends backend.WebPortFileReference",
 )

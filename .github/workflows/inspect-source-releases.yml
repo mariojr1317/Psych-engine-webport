@@ -1,0 +1,49 @@
+name: Inspect supplied Psych Engine release packages
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/inspect-source-releases.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download PC 1.0.4 package from this repository's Release
+        run: |
+          mkdir -p release-inspection
+          curl --fail --location --retry 3 \
+            "https://github.com/mariojr1317/Psych-engine-webport/releases/download/psych-engine/FNF-PsychEngine-1.0.4.zip" \
+            --output release-inspection/FNF-PsychEngine-1.0.4.zip
+
+      - name: Inspect PC package without modifying it
+        run: |
+          unzip -Z1 release-inspection/FNF-PsychEngine-1.0.4.zip \
+            | tee release-inspection/pc-files.txt
+          {
+            echo "PC archive size:"
+            stat -c '%s bytes' release-inspection/FNF-PsychEngine-1.0.4.zip
+            echo
+            echo "Entry count:"
+            wc -l < release-inspection/pc-files.txt
+            echo
+            echo "Likely source, project and web files:"
+            grep -Ei '(^|/)(source|assets|project\\.xml|license|readme|index\\.html)(/|$)|\\.(hx|hxml|lua|js|wasm|html|json)$' \
+              release-inspection/pc-files.txt | head -500 || true
+            echo
+            echo "Likely native binaries:"
+            grep -Ei '\\.(exe|dll|so|dylib)$' release-inspection/pc-files.txt | head -100 || true
+          } | tee release-inspection/pc-summary.txt
+
+      - name: Upload PC package inventory
+        uses: actions/upload-artifact@v4
+        with:
+          name: supplied-psych-engine-pc-1.0.4-inventory
+          path: release-inspection/pc-*.txt
+          if-no-files-found: error
+          retention-days: 14

@@ -1,0 +1,79 @@
+name: Publish Psych Engine PC 1.0.4 HTML5 WebPort
+
+on:
+  workflow_run:
+    workflows: ["Integrate Psych Engine PC 1.0.4 into HTML5 WebPort"]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  actions: read
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy-pc-1-0-4:
+    if: ${{ github.event.workflow_run.conclusion == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
+      - name: Download the successful PC 1.0.4 HTML5 build artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: psych-engine-pc-1.0.4-experimental-html5
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          repository: ${{ github.repository }}
+          run-id: ${{ github.event.workflow_run.id }}
+          path: downloaded-artifact
+
+      - name: Extract and verify the actual Psych Engine browser build
+        run: |
+          set -euo pipefail
+          PACKAGE="downloaded-artifact/psych-engine-pc-1.0.4-experimental-html5.zip"
+          test -s "$PACKAGE"
+          mkdir -p site
+          unzip -q "$PACKAGE" -d site
+
+          test -s site/index.html
+          test -s site/PsychEngine.js
+          test -s site/manifest/default.json
+          test -d site/assets
+          test -s site/LICENSE-PsychEngine-PC-1.0.4.txt
+          grep -q 'PsychEngine.js' site/index.html
+          grep -q 'lime.embed' site/index.html
+          node --check site/PsychEngine.js
+
+          cat > site/BUILD-INFO.txt <<'EOF'
+          Psych Engine PC 1.0.4 - HTML5 WebPort
+          Built from the FNF-PsychEngine-1.0.4.zip source release in this repository.
+          This site is the HTML5 compile of the supplied PC 1.0.4 source, not the older 1.0.1 Web release.
+          Runtime: PsychEngine.js
+          EOF
+
+          echo "Verified engine files:"
+          ls -lh site/index.html site/PsychEngine.js site/manifest/default.json
+          echo "Files: $(find site -type f | wc -l)"
+          echo "Site size: $(du -sh site | cut -f1)"
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+        with:
+          enablement: true
+
+      - name: Upload Psych Engine PC 1.0.4 HTML5 site
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+      - name: Deploy Psych Engine PC 1.0.4 to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

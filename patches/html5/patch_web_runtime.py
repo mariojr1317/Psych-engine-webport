@@ -132,4 +132,16 @@ class WebPortMutex
 }
 ''', encoding="utf-8")
 
+main_menu = root / "source/states/MainMenuState.hx"
+menu_source = main_menu.read_text(encoding="utf-8")
+editor_import = "import states.editors.MasterEditorMenu;"
+if menu_source.count(editor_import) != 1:
+    raise SystemExit("Expected exactly one MasterEditorMenu import in MainMenuState.hx")
+menu_source = menu_source.replace(
+    editor_import,
+    "#if desktop\n" + editor_import + "\n#end",
+    1
+)
+main_menu.write_text(menu_source, encoding="utf-8")
+
 print("Applied HTML5 compatibility patches to Project.xml and LoadingState.hx.")

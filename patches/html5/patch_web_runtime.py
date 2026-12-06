@@ -207,11 +207,35 @@ replace_once(
 )
 replace_once(
     cool_util,
-    "if(Assets.exists(path)) daList = Assets.getText(path);",
-    "if(Assets.exists(path, AssetType.TEXT)) daList = Assets.getText(path);",
+    """#if (sys && MODS_ALLOWED)
+		if(FileSystem.exists(path)) daList = File.getContent(path);
+		#else
+		if(Assets.exists(path)) daList = Assets.getText(path);
+		#end""",
+    """#if (sys && MODS_ALLOWED)
+		if(FileSystem.exists(path)) daList = File.getContent(path);
+		#elseif html5
+		try daList = LimeAssets.getText(path) catch (e:Dynamic) trace('WebPort: cannot read text asset $path: $e');
+		#else
+		if(Assets.exists(path, AssetType.TEXT)) daList = Assets.getText(path);
+		#end""",
 )
 
 week_data = ROOT / "source/backend/WeekData.hx"
+replace_once(
+    week_data,
+    "var sexList:Array<String> = CoolUtil.coolTextFile(Paths.getSharedPath('weeks/weekList.txt'));",
+    """var sexList:Array<String> = CoolUtil.coolTextFile(Paths.getSharedPath('weeks/weekList.txt'));
+		#if html5
+		// Keep the packaged base-game modes available if the HTML5 asset
+		// backend cannot enumerate a TEXT index entry.
+		if (sexList == null || sexList.length == 0)
+		{
+			sexList = ["tutorial", "week1", "week2", "week3", "week4", "week5", "week6", "week7", "weekend1"];
+			trace("WebPort: using packaged base-game week index fallback.");
+		}
+		#end""",
+)
 replace_once(
     week_data,
     "import openfl.utils.Assets as OpenFlAssets;",
@@ -219,8 +243,26 @@ replace_once(
 )
 replace_once(
     week_data,
-    "if(OpenFlAssets.exists(path)) {",
-    "if(OpenFlAssets.exists(path, AssetType.TEXT)) {",
+    """#if MODS_ALLOWED
+		if(FileSystem.exists(path)) {
+			rawJson = File.getContent(path);
+		}
+		#else
+		if(OpenFlAssets.exists(path)) {
+			rawJson = Assets.getText(path);
+		}
+		#end""",
+    """#if MODS_ALLOWED
+		if(FileSystem.exists(path)) {
+			rawJson = File.getContent(path);
+		}
+		#elseif html5
+		try rawJson = Assets.getText(path) catch (e:Dynamic) trace('WebPort: cannot read week JSON $path: $e');
+		#else
+		if(OpenFlAssets.exists(path, AssetType.TEXT)) {
+			rawJson = Assets.getText(path);
+		}
+		#end""",
 )
 
 fps = ROOT / "source/debug/FPSCounter.hx"

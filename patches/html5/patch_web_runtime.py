@@ -696,7 +696,7 @@ class WebPortImageCache
         return "webport-imports/" + stem + "-" + Std.int(Date.now().getTime()) + ".png";
     }
 
-    public static function convertImageFile(file:File, onComplete:String->Void, onError:String->Void):Void
+    public static function convertImageFile(file:Dynamic, onComplete:String->Void, onError:String->Void):Void
     {
         #if (js && html5)
         var objectUrl = URL.createObjectURL(file);
@@ -827,7 +827,7 @@ stage_editor = ROOT / "source/states/editors/StageEditorState.hx"
 replace_once(
     stage_editor,
     "import backend.StageData;",
-    "import backend.StageData;\\nimport backend.WebPortImageCache;",
+    "import backend.StageData;\nimport backend.WebPortImageCache;",
 )
 
 # Accept browser-decodable image formats. They are normalized to PNG before use.
@@ -859,7 +859,7 @@ replace_once(
 
 replace_once(
     stage_editor,
-    "this.type = data.type;\\n\\t\\tswitch(this.type)",
+    "this.type = data.type;\n\t\tswitch(this.type)",
     """this.type = data.type;
         #if (js && html5)
         if (data.image != null && data.imageData != null)
@@ -870,7 +870,7 @@ replace_once(
 
 replace_once(
     stage_editor,
-    "obj.image = image;\\n\\t\\t\\t\\t\\tobj.antialiasing = antialiasing;",
+    "obj.image = image;\n\t\t\t\t\tobj.antialiasing = antialiasing;",
     """obj.image = image;
                     #if (js && html5)
                     if (StringTools.startsWith(image, 'webport-imports/'))
@@ -884,7 +884,7 @@ replace_once(
 
 replace_once(
     stage_editor,
-    "#if sys\\n\\t\\tvar fullPath:String = null;",
+    "#if sys\n\t\tvar fullPath:String = null;",
     """#if (js && html5)
         var imageKey = (cast _file:backend.WebPortFileReference).convertedImageKey;
         if (imageKey != null)

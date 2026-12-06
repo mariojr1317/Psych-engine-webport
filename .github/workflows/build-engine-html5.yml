@@ -47,9 +47,9 @@ jobs:
         run: |
           set -euo pipefail
           python3 tools/generate_week_list.py engine-pc/assets
-          test -s engine-pc/assets/base_game/shared/weeks/weekList.txt
-          echo "Generated week index:"
-          cat engine-pc/assets/base_game/shared/weeks/weekList.txt
+          test -s engine-pc/assets/shared/weeks/weekList.txt
+          echo "Generated week index at the path read by Paths.getSharedPath():"
+          cat engine-pc/assets/shared/weeks/weekList.txt
 
       - name: Convert OGG assets without MP3 twins for the HTML5 target
         run: |
@@ -121,8 +121,8 @@ jobs:
 
           # Fail the build if either the new index or the week's JSON files
           # are missing from the compiled HTML5 asset manifest.
-          grep -q 'assets/shared/weeks/weekList.txt' "$OUT/manifest/default.json"
-          grep -q 'assets/shared/weeks/week1.json' "$OUT/manifest/default.json"
+          grep -q 'assets%2Fshared%2Fweeks%2FweekList.txt' "$OUT/manifest/default.json"
+          grep -q 'assets%2Fshared%2Fweeks%2Fweek1.json' "$OUT/manifest/default.json"
 
           node --check "$OUT/PsychEngine.js"
 

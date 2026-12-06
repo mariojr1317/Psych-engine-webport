@@ -151,7 +151,7 @@ main_menu = ROOT / "source/states/MainMenuState.hx"
 replace_once(
     main_menu,
     "import states.editors.MasterEditorMenu;",
-    "#if desktop\nimport states.editors.MasterEditorMenu;\n#end",
+    "#if (desktop || html5)\nimport states.editors.MasterEditorMenu;\n#end",
 )
 
 replace_once(
@@ -273,8 +273,8 @@ for editor_file in editor_root.rglob("*.hx"):
 stage_editor = ROOT / "source/states/editors/StageEditorState.hx"
 replace_once(
     stage_editor,
+    "#if sys\n\t\tfor (folder in FileSystem.readDirectory('assets/'))",
     "#if (sys || (js && html5))\n\t\tfor (folder in FileSystem.readDirectory('assets/'))",
-    "#if (sys || (js && html5))\\n\\t\\tfor (folder in FileSystem.readDirectory('assets/'))",
 )
 
 global_imports = ROOT / "source/import.hx"
@@ -598,7 +598,7 @@ for editor_file in editor_root.rglob("*.hx"):
     source = source.replace("new FileReference()", "new backend.WebPortFileReference()")
     if editor_file.name not in ["StageEditorState.hx"]:
         source = source.replace(
-            "#if sys\\n\\t\\tvar fullPath:String = null;",
+            "#if (sys || (js && html5))\n\t\tvar fullPath:String = null;",
             "#if (sys || (js && html5))\\n\\t\\tvar fullPath:String = null;",
         )
     editor_file.write_text(source, encoding="utf-8")
